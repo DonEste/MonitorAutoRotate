@@ -43,7 +43,8 @@ namespace MonitorAutoRotate
         /// <returns>true si Windows aceptó el cambio.</returns>
         bool Set(string device, DisplayMode mode, out int resultCode);
         /// <summary>Aplica de una vez todos los cambios registrados con Set.</summary>
-        void Commit();
+        /// <returns>true si Windows aplicó los cambios.</returns>
+        bool Commit(out int resultCode);
     }
 
     public static class OrientationMap
@@ -229,11 +230,7 @@ namespace MonitorAutoRotate
                 }
             }
 
-            if (events.Count > 0)
-            {
-                try { displays.Commit(); }
-                catch (Exception ex) { log("Error al aplicar cambios: " + LogText.Sanitize(ex.ToString())); }
-            }
+            if (events.Count > 0) CommitAndVerify(events);
 
             debouncer.Retain(seen);
             RetainKeys(lastApplied, seen);
@@ -281,6 +278,38 @@ namespace MonitorAutoRotate
 
             ev.Device = device; ev.From = current; ev.To = next; ev.Success = ok; ev.ResultCode = code;
             return true;
+        }
+
+        /// <summary>
+        /// N-1/N-2: aplica el lote y comprueba que Windows de verdad quedó en la orientación pedida.
+        /// Si no, la rotación se marca como fallida: se olvida lastApplied (para reintentar tras el backoff).
+        /// </summary>
+        void CommitAndVerify(List<RotationEvent> events)
+        {
+            bool committed = false;
+            int code = -1;
+            try { committed = displays.Commit(out code); }
+            catch (Exception ex) { log("Error al aplicar cambios: " + LogText.Sanitize(ex.ToString())); }
+
+            DateTime now = clock();
+            for (int i = 0; i < events.Count; i++)
+            {
+                RotationEvent ev = events[i];
+                if (!ev.Success) continue;
+                bool applied = committed;
+                if (applied)
+                {
+                    DisplayMode actual;
+                    applied = displays.TryGet(ev.Device, out actual) && actual.Orientation == ev.To.Orientation;
+                    if (!applied) code = -100;   // Windows aceptó, pero la pantalla no cambió
+                }
+                if (applied) continue;
+                lastApplied.Remove(ev.Device);
+                lastFailure[ev.Device] = new KeyValuePair<Orientation, DateTime>(ev.To.Orientation, now);
+                ev.Success = false;
+                ev.ResultCode = code;
+                events[i] = ev;
+            }
         }
 
         bool InBackoff(string device, Orientation wanted, DateTime now)

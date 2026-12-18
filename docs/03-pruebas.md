@@ -6,7 +6,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 `build.ps1` compila y corre `bin\Tests.exe`. **Si una prueba falla, no se genera el ejecutable.** Las advertencias del compilador se tratan como errores (`/warnaserror+`).
 
-## Pruebas unitarias (37, todas pasan en v1.1.0)
+## Pruebas unitarias (43, todas pasan en v1.1.1)
 | Grupo | Pruebas | Qué cubre |
 |---|---|---|
 | OrientationMapTests | 7 | Mapeo VCP 1..4, valores inválidos (−2, −1, 0, 5, 0xFF, máx.), vertical/horizontal, intercambio de ancho y alto en los 4 casos, textos |
@@ -15,11 +15,12 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | LogTextTests | 3 | Eliminación de saltos de línea (anti-falsificación del registro), formato de eventos y del estado |
 | RetryTests | 3 | Éxito al primer intento, éxito tras fallos, agotamiento (sin espera después del último intento) |
 | LogRotationTests | 1 | Rotación solo sobre el tope |
+| RegressionTests | 6 | (v1.1.1) Fallo del commit, cambio aceptado pero no aplicado, fallo DDC transitorio que no borra un cambio manual, ida y vuelta rápida diferida (no perdida), dispositivos nulos/vacíos/duplicados, arranque ya correcto + cambio manual |
 | NativeLayoutTests | 5 | Tamaño y offsets de `DEVMODEW` (220 B), `MONITORINFOEXW` (104 B), `PHYSICAL_MONITOR`, `dmSize` |
 
 **Verificación de que las pruebas detectan errores (mutación):** se desactivó a propósito la regla de respeto del cambio manual y la prueba `Respects_manual_orientation_until_the_sensor_changes` falló (36/37). Luego se restauró.
 
-## Pruebas de integración (hardware real, 18-12-2026)
+## Pruebas de integración (hardware real, 18-12-2026, v1.1.0)
 Equipo: 2 × Samsung S24H850QFN por Targus USB-C DV4K (DisplayLink), Windows 11.
 
 | # | Prueba | Resultado |
@@ -29,6 +30,8 @@ Equipo: 2 × Samsung S24H850QFN por Targus USB-C DV4K (DisplayLink), Windows 11.
 | I-3 | Cambio manual en Windows con el programa corriendo → se respeta | ✅ no lo revierte |
 | I-4 | Girar físicamente un monitor → Windows rota | ✅ confirmado por el usuario (v1.0; la lógica de detección es la misma en v1.1) |
 | I-5 | Instalación: arranque automático, ruta `bin\`, verificación del hash | ✅ |
+
+**v1.1.1:** pendientes. Smart App Control (modo obligatorio) bloquea el ejecutable nuevo sin firma, con eventos 3033/3077 de Code Integrity. Ver `docs/04-revision.md`, R-1.
 
 ## Qué no cubren las pruebas automáticas
 - La llamada real a DDC/CI y a `ChangeDisplaySettingsEx`: depende del hardware y se cubre con las pruebas de integración.

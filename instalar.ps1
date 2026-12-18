@@ -1,4 +1,4 @@
-# Instala el arranque automático: acceso directo en la carpeta Inicio del usuario, y arranca el programa.
+﻿# Instala el arranque automático: acceso directo en la carpeta Inicio del usuario, y arranca el programa.
 # Uso:  powershell -ExecutionPolicy Bypass -File instalar.ps1   (antes: build.ps1)
 $ErrorActionPreference = 'Stop'
 $exe = Join-Path $PSScriptRoot 'bin\MonitorAutoRotate.exe'

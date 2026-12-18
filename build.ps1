@@ -1,4 +1,4 @@
-# Compila el programa y las pruebas, y corre las pruebas.
+﻿# Compila el programa y las pruebas, y corre las pruebas.
 # Uso:  powershell -ExecutionPolicy Bypass -File build.ps1
 # Solo necesita el .NET Framework 4.x que trae Windows (sin SDK ni NuGet).
 $ErrorActionPreference = 'Stop'

@@ -1,5 +1,15 @@
 # Cambios
 
+## 1.1.1 — 2026-12-18
+Correcciones de la re-revisión (ver `docs/04-revision.md`).
+- `Commit` devuelve su resultado. Si falla, o si Windows acepta el cambio pero la pantalla no cambia, la rotación se marca como fallida y se reintenta tras el backoff (N-1, N-2, NEW-1).
+- El registro nunca tumba el programa (NEW-2).
+- La pausa por sesión bloqueada se ve en el menú y no depende de un único evento de desbloqueo (N-3).
+- Se olvidan los errores DDC de pantallas que ya no existen (N-4).
+- 6 pruebas nuevas (43 en total): fallo del commit, cambio no aplicado, fallo DDC transitorio con cambio manual, ida y vuelta rápida, entradas degeneradas y arranque ya correcto.
+- Scripts guardados en UTF-8 con BOM (PowerShell 5 mostraba mal los acentos).
+- **Pendiente:** pruebas de integración de 1.1.1 en el hardware. Smart App Control bloquea el nuevo ejecutable sin firma (ver revisión, R-1).
+
 ## 1.1.0 — 2026-12-18
 Versión tras la revisión de seguridad y de calidad (ver `docs/04-revision.md`).
 

@@ -19,6 +19,13 @@ namespace MonitorAutoRotate.Tests
         }
     }
 
+    /// <summary>Sensor falso que devuelve una lista cruda (permite nombres nulos o repetidos).</summary>
+    public class RawSensors : ISensorSource
+    {
+        public readonly List<SensorReading> Readings = new List<SensorReading>();
+        public IList<SensorReading> ReadAll() { return new List<SensorReading>(Readings); }
+    }
+
     /// <summary>Pantallas falsas: guardan el modo en memoria y registran las llamadas.</summary>
     public class FakeDisplays : IDisplaySettings
     {
@@ -26,6 +33,8 @@ namespace MonitorAutoRotate.Tests
         public readonly List<string> SetCalls = new List<string>();
         public int CommitCount;
         public bool FailSets;
+        public bool FailCommit;          // el paso global de aplicar falla (N-1)
+        public bool IgnoreChanges;       // el driver acepta pero la pantalla no cambia (N-2)
         public int FailCode = -2;   // DISP_CHANGE_BADMODE
         public string ThrowFor;
 
@@ -46,12 +55,17 @@ namespace MonitorAutoRotate.Tests
         {
             SetCalls.Add(device);
             if (FailSets) { resultCode = FailCode; return false; }
-            Modes[device] = mode;
+            if (!IgnoreChanges && !FailCommit) Modes[device] = mode;
             resultCode = 0;
             return true;
         }
 
-        public void Commit() { CommitCount++; }
+        public bool Commit(out int resultCode)
+        {
+            CommitCount++;
+            resultCode = FailCommit ? -1 : 0;
+            return !FailCommit;
+        }
     }
 
     /// <summary>Reloj controlable.</summary>

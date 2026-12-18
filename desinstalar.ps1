@@ -1,4 +1,4 @@
-# Cierra el programa y quita el arranque automático. Luego puedes borrar esta carpeta.
+﻿# Cierra el programa y quita el arranque automático. Luego puedes borrar esta carpeta.
 # Uso:  powershell -ExecutionPolicy Bypass -File desinstalar.ps1
 $ErrorActionPreference = 'Stop'
 $exe = Join-Path $PSScriptRoot 'bin\MonitorAutoRotate.exe'

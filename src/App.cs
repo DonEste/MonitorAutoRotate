@@ -10,8 +10,8 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Monitor Auto Rotate")]
 [assembly: AssemblyDescription("Rota las pantallas según el sensor de orientación del monitor (DDC/CI VCP 0xAA)")]
-[assembly: AssemblyVersion("1.1.0.0")]
-[assembly: AssemblyFileVersion("1.1.0.0")]
+[assembly: AssemblyVersion("1.1.1.0")]
+[assembly: AssemblyFileVersion("1.1.1.0")]
 
 namespace MonitorAutoRotate
 {
@@ -40,8 +40,7 @@ namespace MonitorAutoRotate
                     }
                     File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + LogText.Sanitize(message) + Environment.NewLine);
                 }
-                catch (IOException) { }                  // otro proceso tiene el archivo: se pierde una línea, no el programa
-                catch (UnauthorizedAccessException) { }  // carpeta sin permiso de escritura
+                catch (Exception) { }   // NEW-2: el registro nunca debe tumbar el programa (archivo ocupado, sin permisos, etc.)
             }
         }
     }
@@ -75,7 +74,12 @@ namespace MonitorAutoRotate
             menu.Items.Add(pauseItem);
             menu.Items.Add(new ToolStripMenuItem("Abrir registro", null, delegate { OpenLog(); }));
             menu.Items.Add(new ToolStripMenuItem("Salir", null, delegate { ExitThread(); }));
-            menu.Opening += delegate { statusItem.Text = LogText.FormatStatus(engine.StatusSnapshot()); };
+            menu.Opening += delegate
+            {
+                string text = LogText.FormatStatus(engine.StatusSnapshot());
+                if (sessionLocked) text = "(en pausa: sesión bloqueada)   " + text;   // N-3: que la pausa sea visible
+                statusItem.Text = text;
+            };
 
             icon = new NotifyIcon();
             icon.Icon = LoadIcon();
@@ -103,8 +107,18 @@ namespace MonitorAutoRotate
 
         void OnSessionSwitch(object sender, SessionSwitchEventArgs e)
         {
-            if (e.Reason == SessionSwitchReason.SessionLock) sessionLocked = true;
-            else if (e.Reason == SessionSwitchReason.SessionUnlock) sessionLocked = false;
+            switch (e.Reason)
+            {
+                case SessionSwitchReason.SessionLock:
+                    sessionLocked = true;
+                    break;
+                case SessionSwitchReason.SessionUnlock:
+                case SessionSwitchReason.SessionLogon:
+                case SessionSwitchReason.ConsoleConnect:
+                case SessionSwitchReason.RemoteConnect:
+                    sessionLocked = false;   // N-3: no depender de un único evento de desbloqueo
+                    break;
+            }
         }
 
         void OnTick(object state)

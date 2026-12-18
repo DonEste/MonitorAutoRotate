@@ -143,6 +143,12 @@ namespace MonitorAutoRotate
                 finally { NativeMethods.DestroyPhysicalMonitors(n, arr); }
                 result.Add(new SensorReading(mi.szDevice, value));
             }
+            // N-4: olvidar errores de pantallas que ya no existen.
+            var stale = new List<string>();
+            foreach (string k in lastError.Keys)
+                if (!result.Exists(delegate(SensorReading r) { return string.Equals(r.Device, k, StringComparison.OrdinalIgnoreCase); }))
+                    stale.Add(k);
+            foreach (string k in stale) lastError.Remove(k);
             return result;
         }
 
@@ -206,9 +212,10 @@ namespace MonitorAutoRotate
             return resultCode == NativeMethods.DISP_CHANGE_SUCCESSFUL;
         }
 
-        public void Commit()
+        public bool Commit(out int resultCode)
         {
-            NativeMethods.ChangeDisplaySettingsExCommit(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
+            resultCode = NativeMethods.ChangeDisplaySettingsExCommit(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
+            return resultCode == NativeMethods.DISP_CHANGE_SUCCESSFUL;
         }
 
         internal static NativeMethods.DEVMODE NewDevMode()
