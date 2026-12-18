@@ -1,4 +1,4 @@
-// Pruebas de regresión de las estructuras P/Invoke: si un campo se mueve, Windows leería basura.
+// Regression tests for the P/Invoke structs: if a field moves, Windows would read garbage.
 using System;
 using System.Runtime.InteropServices;
 

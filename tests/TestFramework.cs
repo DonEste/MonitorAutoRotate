@@ -1,5 +1,5 @@
-// Mini framework de pruebas sin dependencias (no hay SDK de .NET ni NuGet en el equipo).
-// Cada método público estático marcado con [Test] es una prueba. Sale con código 1 si alguna falla.
+// Dependency-free mini test framework (no .NET SDK or NuGet needed).
+// Every public static method marked [Test] is a test. Exits with code 1 if any test fails.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -27,15 +27,15 @@ namespace MonitorAutoRotate.Tests
         public static void Equal<T>(T expected, T actual, string what)
         {
             if (!EqualityComparer<T>.Default.Equals(expected, actual))
-                throw new AssertionException(string.Format("{0}: se esperaba <{1}> y se obtuvo <{2}>", what, expected, actual));
+                throw new AssertionException(string.Format("{0}: expected <{1}> but got <{2}>", what, expected, actual));
         }
 
         public static void Throws<TEx>(Action action, string what) where TEx : Exception
         {
             try { action(); }
             catch (TEx) { return; }
-            catch (Exception ex) { throw new AssertionException(what + ": se esperaba " + typeof(TEx).Name + " y se lanzó " + ex.GetType().Name); }
-            throw new AssertionException(what + ": se esperaba " + typeof(TEx).Name + " y no se lanzó nada");
+            catch (Exception ex) { throw new AssertionException(what + ": expected " + typeof(TEx).Name + " but got " + ex.GetType().Name); }
+            throw new AssertionException(what + ": expected " + typeof(TEx).Name + " and nothing was thrown");
         }
     }
 
@@ -64,11 +64,11 @@ namespace MonitorAutoRotate.Tests
                 {
                     Exception e = tie.InnerException ?? tie;
                     failures.Add(name + ": " + e.Message);
-                    Console.WriteLine("  FALLA " + name + "\n        " + e.Message);
+                    Console.WriteLine("  FAIL  " + name + "\n        " + e.Message);
                 }
             }
             Console.WriteLine();
-            Console.WriteLine("{0} pruebas: {1} correctas, {2} fallidas", tests.Count, passed, failures.Count);
+            Console.WriteLine("{0} tests: {1} passed, {2} failed", tests.Count, passed, failures.Count);
             return failures.Count == 0 ? 0 : 1;
         }
     }

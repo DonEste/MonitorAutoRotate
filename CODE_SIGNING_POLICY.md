@@ -22,5 +22,5 @@ It reads the orientation sensor of the connected monitors (DDC/CI, VCP code 0xAA
 
 ## System changes
 - **Display orientation:** the program changes the Windows display orientation of a monitor when that monitor is physically rotated. It can be paused or closed at any time from its tray icon.
-- **Autostart:** `instalar.ps1` adds a shortcut to the current user's Startup folder. `desinstalar.ps1` removes it.
+- **Autostart:** `install.ps1` adds a shortcut to the current user's Startup folder. `uninstall.ps1` removes it.
 - It requires no administrator rights, installs no services or drivers, and writes nothing to the monitor.

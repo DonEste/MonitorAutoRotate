@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace MonitorAutoRotate.Tests
 {
-    /// <summary>Sensor falso: devuelve lo que la prueba le indique en cada pasada.</summary>
+    /// <summary>Fake sensor: returns whatever the test sets for each pass.</summary>
     public class FakeSensors : ISensorSource
     {
         public readonly Dictionary<string, int> Values = new Dictionary<string, int>();
@@ -19,22 +19,22 @@ namespace MonitorAutoRotate.Tests
         }
     }
 
-    /// <summary>Sensor falso que devuelve una lista cruda (permite nombres nulos o repetidos).</summary>
+    /// <summary>Fake sensor returning a raw list (allows null or duplicate names).</summary>
     public class RawSensors : ISensorSource
     {
         public readonly List<SensorReading> Readings = new List<SensorReading>();
         public IList<SensorReading> ReadAll() { return new List<SensorReading>(Readings); }
     }
 
-    /// <summary>Pantallas falsas: guardan el modo en memoria y registran las llamadas.</summary>
+    /// <summary>Fake displays: keep the mode in memory and record the calls.</summary>
     public class FakeDisplays : IDisplaySettings
     {
         public readonly Dictionary<string, DisplayMode> Modes = new Dictionary<string, DisplayMode>();
         public readonly List<string> SetCalls = new List<string>();
         public int CommitCount;
         public bool FailSets;
-        public bool FailCommit;          // el paso global de aplicar falla (N-1)
-        public bool IgnoreChanges;       // el driver acepta pero la pantalla no cambia (N-2)
+        public bool FailCommit;          // the global apply step fails (N-1)
+        public bool IgnoreChanges;       // the driver accepts but the display does not change (N-2)
         public int FailCode = -2;   // DISP_CHANGE_BADMODE
         public string ThrowFor;
 
@@ -47,7 +47,7 @@ namespace MonitorAutoRotate.Tests
 
         public bool TryGet(string device, out DisplayMode mode)
         {
-            if (device == ThrowFor) throw new InvalidOperationException("fallo simulado");
+            if (device == ThrowFor) throw new InvalidOperationException("simulated failure");
             return Modes.TryGetValue(device, out mode);
         }
 
@@ -68,7 +68,7 @@ namespace MonitorAutoRotate.Tests
         }
     }
 
-    /// <summary>Reloj controlable.</summary>
+    /// <summary>Controllable clock.</summary>
     public class FakeClock
     {
         public DateTime Now = new DateTime(2026, 12, 18, 12, 0, 0, DateTimeKind.Utc);

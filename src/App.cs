@@ -1,4 +1,4 @@
-// Interfaz (icono en la bandeja), registro y punto de entrada.
+// User interface (tray icon), logging and entry point.
 using System;
 using System.Diagnostics;
 using System.Drawing;
@@ -9,15 +9,15 @@ using System.Windows.Forms;
 using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Monitor Auto Rotate")]
-[assembly: AssemblyDescription("Rota las pantallas según el sensor de orientación del monitor (DDC/CI VCP 0xAA)")]
+[assembly: AssemblyDescription("Rotates the Windows display using the monitor's orientation sensor (DDC/CI VCP 0xAA)")]
 [assembly: AssemblyProduct("MonitorAutoRotate")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 DonEste. MIT License.")]
-[assembly: AssemblyVersion("1.2.0.0")]
-[assembly: AssemblyFileVersion("1.2.0.0")]
+[assembly: AssemblyVersion("1.2.1.0")]
+[assembly: AssemblyFileVersion("1.2.1.0")]
 
 namespace MonitorAutoRotate
 {
-    /// <summary>Registro en archivo, seguro para varios hilos. Al superar el tope se renombra a .1.</summary>
+    /// <summary>Thread-safe file logger. Above the size limit the file is renamed to .1.</summary>
     internal class FileLogger
     {
         readonly string path;
@@ -42,7 +42,7 @@ namespace MonitorAutoRotate
                     }
                     File.AppendAllText(path, DateTime.Now.ToString("yyyy-MM-dd HH:mm:ss") + "  " + LogText.Sanitize(message) + Environment.NewLine);
                 }
-                catch (Exception) { }   // NEW-2: el registro nunca debe tumbar el programa (archivo ocupado, sin permisos, etc.)
+                catch (Exception) { }   // NEW-2: logging must never crash the program (file in use, no permission, etc.)
             }
         }
     }
@@ -66,18 +66,18 @@ namespace MonitorAutoRotate
             this.logger = logger;
 
             menu = new ContextMenuStrip();
-            statusItem = new ToolStripMenuItem("Leyendo sensores...");
+            statusItem = new ToolStripMenuItem("Reading sensors...");
             statusItem.Enabled = false;
-            pauseItem = new ToolStripMenuItem("Pausar", null, delegate { TogglePause(); });
+            pauseItem = new ToolStripMenuItem("Pause", null, delegate { TogglePause(); });
             menu.Items.Add(statusItem);
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add(pauseItem);
-            menu.Items.Add(new ToolStripMenuItem("Abrir registro", null, delegate { OpenLog(); }));
-            menu.Items.Add(new ToolStripMenuItem("Salir", null, delegate { ExitThread(); }));
+            menu.Items.Add(new ToolStripMenuItem("Open log", null, delegate { OpenLog(); }));
+            menu.Items.Add(new ToolStripMenuItem("Exit", null, delegate { ExitThread(); }));
             menu.Opening += delegate
             {
                 string text = LogText.FormatStatus(engine.StatusSnapshot());
-                if (sessionLocked) text = "(en pausa: sesión bloqueada)   " + text;   // N-3: que la pausa sea visible
+                if (sessionLocked) text = "(paused: session locked)   " + text;   // N-3: make the pause visible
                 statusItem.Text = text;
             };
 
@@ -87,10 +87,10 @@ namespace MonitorAutoRotate
             icon.ContextMenuStrip = menu;
             icon.Visible = true;
 
-            // QA-14: no hablar con los monitores mientras la sesión está bloqueada.
+            // QA-14: do not talk to the monitors while the session is locked.
             SystemEvents.SessionSwitch += OnSessionSwitch;
 
-            logger.Write("Iniciado (v" + Assembly.GetExecutingAssembly().GetName().Version + ").");
+            logger.Write("Started (v" + Assembly.GetExecutingAssembly().GetName().Version + ").");
             timer = new System.Threading.Timer(OnTick, null, 0, pollIntervalMs);
         }
 
@@ -116,7 +116,7 @@ namespace MonitorAutoRotate
                 case SessionSwitchReason.SessionLogon:
                 case SessionSwitchReason.ConsoleConnect:
                 case SessionSwitchReason.RemoteConnect:
-                    sessionLocked = false;   // N-3: no depender de un único evento de desbloqueo
+                    sessionLocked = false;   // N-3: do not depend on a single unlock event
                     break;
             }
         }
@@ -124,7 +124,7 @@ namespace MonitorAutoRotate
         void OnTick(object state)
         {
             if (userPaused || sessionLocked) return;
-            if (Interlocked.Exchange(ref busy, 1) == 1) return;   // la pasada anterior aún no termina
+            if (Interlocked.Exchange(ref busy, 1) == 1) return;   // the previous pass is still running
             try
             {
                 foreach (RotationEvent ev in engine.Tick(false)) logger.Write(LogText.Format(ev));
@@ -136,14 +136,14 @@ namespace MonitorAutoRotate
         void TogglePause()
         {
             userPaused = !userPaused;
-            pauseItem.Text = userPaused ? "Reanudar" : "Pausar";
-            icon.Text = userPaused ? "Monitor Auto Rotate (pausado)" : "Monitor Auto Rotate";
-            logger.Write(userPaused ? "Pausado." : "Reanudado.");
+            pauseItem.Text = userPaused ? "Resume" : "Pause";
+            icon.Text = userPaused ? "Monitor Auto Rotate (paused)" : "Monitor Auto Rotate";
+            logger.Write(userPaused ? "Paused." : "Resumed.");
         }
 
         void OpenLog()
         {
-            // SEC-2: ruta absoluta a notepad (nada de búsqueda en la carpeta actual ni en PATH).
+            // SEC-2: absolute path to notepad (no lookup in the current folder or PATH).
             try
             {
                 var psi = new ProcessStartInfo(System.IO.Path.Combine(Environment.SystemDirectory, "notepad.exe"),
@@ -151,19 +151,19 @@ namespace MonitorAutoRotate
                 psi.UseShellExecute = false;
                 Process.Start(psi);
             }
-            catch (Exception ex) { logger.Write("No se pudo abrir el registro: " + ex.Message); }
+            catch (Exception ex) { logger.Write("Could not open the log: " + ex.Message); }
         }
 
         protected override void ExitThreadCore()
         {
             SystemEvents.SessionSwitch -= OnSessionSwitch;
-            // QA-10: esperar a que termine la pasada en curso antes de salir.
+            // QA-10: wait for the running pass to finish before exiting.
             using (var done = new ManualResetEvent(false))
             {
                 if (timer.Dispose(done)) done.WaitOne(5000);
             }
             icon.Visible = false;
-            logger.Write("Cerrado.");
+            logger.Write("Closed.");
             base.ExitThreadCore();
         }
 
@@ -183,22 +183,22 @@ namespace MonitorAutoRotate
         const int STABLE_READS = 2;
         const string MUTEX_NAME = @"Local\MonitorAutoRotate_SingleInstance";
 
-        /// <summary>
-        /// Sin argumentos: icono en la bandeja.
-        /// --read : lee los sensores y los escribe en el registro, sin cambiar nada.
-        /// --once : hace una sincronización inmediata (sí rota) y sale.
-        /// </summary>
         static Settings LoadSettings(FileLogger logger)
         {
             string path = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Application.ExecutablePath), "MonitorAutoRotate.ini");
             string text = null;
             try { if (File.Exists(path)) text = File.ReadAllText(path); }
-            catch (Exception ex) { logger.Write("No se pudo leer la configuración: " + ex.Message); }
+            catch (Exception ex) { logger.Write("Could not read the settings file: " + ex.Message); }
             Settings s = Settings.Parse(text, logger.Write);
-            if (text != null) logger.Write("Configuración: " + s);
+            if (text != null) logger.Write("Settings: " + s);
             return s;
         }
 
+        /// <summary>
+        /// No arguments: tray icon.
+        /// --read : reads the sensors and writes them to the log, without changing anything.
+        /// --once : synchronizes immediately (it does rotate) and exits.
+        /// </summary>
         [STAThread]
         static int Main(string[] args)
         {
@@ -219,29 +219,29 @@ namespace MonitorAutoRotate
                     foreach (SensorReading r in sensors.ReadAll())
                     {
                         Orientation o;
-                        // Se muestra el valor crudo: sirve para comprobar si un monitor es compatible.
-                        logger.Write("Sensor " + r.Device + ": valor VCP 0xAA = " + r.Value + " -> " +
+                        // The raw value is shown: it tells whether a monitor is compatible.
+                        logger.Write("Sensor " + r.Device + ": VCP 0xAA value = " + r.Value + " -> " +
                             (OrientationMap.TryFromSensor(r.Value, settings.InvertRotation, out o)
                                 ? OrientationMap.Describe(o)
-                                : "sin lectura (el monitor no informa su orientación o DDC/CI está desactivado)"));
+                                : "no reading (the monitor does not report its orientation, or DDC/CI is disabled)"));
                     }
                     return 0;
                 }
                 if (mode == "--once")
                 {
                     foreach (RotationEvent ev in engine.Tick(true)) logger.Write(LogText.Format(ev));
-                    logger.Write("Sincronización única: " + LogText.FormatStatus(engine.StatusSnapshot()));
+                    logger.Write("One-time sync: " + LogText.FormatStatus(engine.StatusSnapshot()));
                     return 0;
                 }
                 if (mode != "")
                 {
-                    logger.Write("Argumento desconocido: " + mode);
+                    logger.Write("Unknown argument: " + mode);
                     return 2;
                 }
             }
             catch (Exception ex)
             {
-                logger.Write("Error: " + ex);   // SEC-5: --read/--once nunca terminan con una excepción sin registrar
+                logger.Write("Error: " + ex);   // SEC-5: --read/--once never end with an unlogged exception
                 return 1;
             }
 
@@ -250,12 +250,12 @@ namespace MonitorAutoRotate
             {
                 if (!created)
                 {
-                    logger.Write("Ya hay otra instancia en ejecución; esta se cierra.");   // SEC-6
+                    logger.Write("Another instance is already running; this one exits.");   // SEC-6
                     return 0;
                 }
                 Application.EnableVisualStyles();
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
-                Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { logger.Write("Error en la interfaz: " + e.Exception); };  // QA-19
+                Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { logger.Write("UI error: " + e.Exception); };  // QA-19
                 using (var app = new TrayApp(engine, logger, settings.PollIntervalMs)) Application.Run(app);
             }
             return 0;

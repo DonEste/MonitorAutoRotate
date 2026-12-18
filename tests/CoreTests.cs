@@ -20,7 +20,7 @@ namespace MonitorAutoRotate.Tests
         {
             Orientation o;
             foreach (int v in new[] { -2, -1, 0, 5, 0xFF, int.MaxValue })
-                Assert.False(OrientationMap.TryFromSensor(v, out o), "valor " + v + " debe ser inválido");
+                Assert.False(OrientationMap.TryFromSensor(v, out o), "value " + v + " must be invalid");
         }
 
         [Test]
@@ -36,35 +36,35 @@ namespace MonitorAutoRotate.Tests
         public static void Rotate_landscape_to_portrait_swaps_width_and_height()
         {
             var r = OrientationMap.Rotate(new DisplayMode(Orientation.Landscape, 2560, 1440), Orientation.Portrait);
-            Assert.Equal(Orientation.Portrait, r.Orientation, "orientación");
-            Assert.Equal(1440, r.Width, "ancho");
-            Assert.Equal(2560, r.Height, "alto");
+            Assert.Equal(Orientation.Portrait, r.Orientation, "orientation");
+            Assert.Equal(1440, r.Width, "width");
+            Assert.Equal(2560, r.Height, "height");
         }
 
         [Test]
         public static void Rotate_portrait_to_landscape_swaps_back()
         {
             var r = OrientationMap.Rotate(new DisplayMode(Orientation.PortraitFlipped, 1440, 2560), Orientation.Landscape);
-            Assert.Equal(2560, r.Width, "ancho");
-            Assert.Equal(1440, r.Height, "alto");
+            Assert.Equal(2560, r.Width, "width");
+            Assert.Equal(1440, r.Height, "height");
         }
 
         [Test]
         public static void Rotate_within_same_axis_keeps_size()
         {
             var a = OrientationMap.Rotate(new DisplayMode(Orientation.Portrait, 1440, 2560), Orientation.PortraitFlipped);
-            Assert.Equal(1440, a.Width, "90->270 ancho");
-            Assert.Equal(2560, a.Height, "90->270 alto");
+            Assert.Equal(1440, a.Width, "90->270 width");
+            Assert.Equal(2560, a.Height, "90->270 height");
             var b = OrientationMap.Rotate(new DisplayMode(Orientation.Landscape, 2560, 1440), Orientation.LandscapeFlipped);
-            Assert.Equal(2560, b.Width, "0->180 ancho");
-            Assert.Equal(1440, b.Height, "0->180 alto");
+            Assert.Equal(2560, b.Width, "0->180 width");
+            Assert.Equal(1440, b.Height, "0->180 height");
         }
 
         [Test]
-        public static void Describe_gives_spanish_names()
+        public static void Describe_gives_readable_names()
         {
-            Assert.Equal("Vertical (90°)", OrientationMap.Describe(Orientation.Portrait), "90°");
-            Assert.Equal("Desconocida", OrientationMap.Describe((Orientation)9), "fuera de rango");
+            Assert.Equal("Portrait (90°)", OrientationMap.Describe(Orientation.Portrait), "90°");
+            Assert.Equal("Unknown", OrientationMap.Describe((Orientation)9), "out of range");
         }
     }
 
@@ -74,9 +74,9 @@ namespace MonitorAutoRotate.Tests
         public static void One_read_is_not_stable_two_equal_reads_are()
         {
             var d = new Debouncer(2);
-            Assert.False(d.Update("A", 1), "1ª lectura");
-            Assert.True(d.Update("A", 1), "2ª lectura igual");
-            Assert.True(d.Update("A", 1), "3ª lectura igual sigue estable");
+            Assert.False(d.Update("A", 1), "1st read");
+            Assert.True(d.Update("A", 1), "2nd equal read");
+            Assert.True(d.Update("A", 1), "3rd equal read stays stable");
         }
 
         [Test]
@@ -84,9 +84,9 @@ namespace MonitorAutoRotate.Tests
         {
             var d = new Debouncer(2);
             d.Update("A", 1); d.Update("A", 1);
-            Assert.False(d.Update("A", 2), "cambio a 2");
-            Assert.False(d.Update("A", 1), "vuelta a 1 reinicia");
-            Assert.True(d.Update("A", 1), "1 estable otra vez");
+            Assert.False(d.Update("A", 2), "change to 2");
+            Assert.False(d.Update("A", 1), "back to 1 restarts");
+            Assert.True(d.Update("A", 1), "1 stable again");
         }
 
         [Test]
@@ -94,8 +94,8 @@ namespace MonitorAutoRotate.Tests
         {
             var d = new Debouncer(2);
             d.Update("A", 1);
-            Assert.False(d.Update("B", 1), "B empieza de cero");
-            Assert.True(d.Update("A", 1), "A no se afecta por B");
+            Assert.False(d.Update("B", 1), "B starts from zero");
+            Assert.True(d.Update("A", 1), "A is not affected by B");
         }
 
         [Test]
@@ -104,8 +104,8 @@ namespace MonitorAutoRotate.Tests
             var d = new Debouncer(2);
             d.Update("A", 1); d.Update("B", 1);
             d.Retain(new List<string> { "A" });
-            Assert.Equal(1, d.TrackedCount, "claves restantes");
-            Assert.False(d.Update("B", 1), "B olvidada vuelve a empezar");
+            Assert.Equal(1, d.TrackedCount, "remaining keys");
+            Assert.False(d.Update("B", 1), "forgotten B starts over");
         }
 
         [Test]
@@ -136,12 +136,12 @@ namespace MonitorAutoRotate.Tests
             var s = new FakeSensors().Set(D1, 2);
             var d = new FakeDisplays().Add(D1, Orientation.Landscape);
             var e = NewEngine(s, d, new FakeClock());
-            Assert.Equal(0, e.Tick(false).Count, "1ª pasada no rota");
+            Assert.Equal(0, e.Tick(false).Count, "1st pass does not rotate");
             var ev = e.Tick(false);
-            Assert.Equal(1, ev.Count, "2ª pasada rota");
-            Assert.True(ev[0].Success, "éxito");
-            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "queda vertical");
-            Assert.Equal(1440, d.Modes[D1].Width, "ancho intercambiado");
+            Assert.Equal(1, ev.Count, "2nd pass rotates");
+            Assert.True(ev[0].Success, "success");
+            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "ends in portrait");
+            Assert.Equal(1440, d.Modes[D1].Width, "width swapped");
         }
 
         [Test]
@@ -151,27 +151,27 @@ namespace MonitorAutoRotate.Tests
             var d = new FakeDisplays().Add(D1, Orientation.Landscape);
             var e = NewEngine(s, d, new FakeClock());
             for (int i = 0; i < 5; i++) e.Tick(false);
-            Assert.Equal(0, d.SetCalls.Count, "sin llamadas a Set");
-            Assert.Equal(0, d.CommitCount, "sin Commit");
+            Assert.Equal(0, d.SetCalls.Count, "no Set calls");
+            Assert.Equal(0, d.CommitCount, "no Commit");
         }
 
         [Test]
         public static void Respects_manual_orientation_until_the_sensor_changes()
         {
-            // QA-1: el usuario gira la pantalla en Windows a mano; el monitor sigue igual.
+            // QA-1: the user rotates the display in Windows by hand; the monitor stays as it is.
             var s = new FakeSensors().Set(D1, 1);
             var d = new FakeDisplays().Add(D1, Orientation.Landscape);
             var c = new FakeClock();
             var e = NewEngine(s, d, c);
             e.Tick(false); e.Tick(false);
-            d.Add(D1, Orientation.Portrait);   // cambio manual
+            d.Add(D1, Orientation.Portrait);   // manual change
             for (int i = 0; i < 5; i++) { c.Advance(TimeSpan.FromSeconds(10)); e.Tick(false); }
-            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "no revierte el cambio manual");
-            Assert.Equal(0, d.SetCalls.Count, "sin llamadas a Set");
+            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "does not revert the manual change");
+            Assert.Equal(0, d.SetCalls.Count, "no Set calls");
 
-            s.Set(D1, 3);   // ahora el monitor sí se gira
+            s.Set(D1, 3);   // now the monitor really is rotated
             e.Tick(false); e.Tick(false);
-            Assert.Equal(Orientation.LandscapeFlipped, d.Modes[D1].Orientation, "sigue al sensor cuando cambia");
+            Assert.Equal(Orientation.LandscapeFlipped, d.Modes[D1].Orientation, "follows the sensor when it changes");
         }
 
         [Test]
@@ -183,12 +183,12 @@ namespace MonitorAutoRotate.Tests
             var c = new FakeClock();
             var e = NewEngine(s, d, c);
             e.Tick(false); e.Tick(false);
-            Assert.Equal(1, d.SetCalls.Count, "primer intento");
+            Assert.Equal(1, d.SetCalls.Count, "first attempt");
             for (int i = 0; i < 10; i++) { c.Advance(TimeSpan.FromSeconds(5)); e.Tick(false); }   // 50 s
-            Assert.Equal(1, d.SetCalls.Count, "sin reintentos antes de 60 s");
+            Assert.Equal(1, d.SetCalls.Count, "no retries before 60 s");
             c.Advance(TimeSpan.FromSeconds(15));
             e.Tick(false);
-            Assert.Equal(2, d.SetCalls.Count, "reintenta pasado el backoff");
+            Assert.Equal(2, d.SetCalls.Count, "retries after the backoff");
         }
 
         [Test]
@@ -200,9 +200,9 @@ namespace MonitorAutoRotate.Tests
             var e = NewEngine(s, d, new FakeClock());
             e.Tick(false);
             var ev = e.Tick(false);
-            Assert.False(ev[0].Success, "fallo");
-            Assert.Equal(-2, ev[0].ResultCode, "código");
-            Assert.Equal(Orientation.Landscape, d.Modes[D1].Orientation, "sin cambios");
+            Assert.False(ev[0].Success, "failure");
+            Assert.Equal(-2, ev[0].ResultCode, "code");
+            Assert.Equal(Orientation.Landscape, d.Modes[D1].Orientation, "unchanged");
         }
 
         [Test]
@@ -217,11 +217,11 @@ namespace MonitorAutoRotate.Tests
             d.FailSets = false;
             s.Set(D1, 4);
             e.Tick(false); e.Tick(false);
-            Assert.Equal(1, d.SetCalls.Count, "intervalo mínimo de 3 s");
+            Assert.Equal(1, d.SetCalls.Count, "3 s minimum interval");
             c.Advance(TimeSpan.FromSeconds(4));
             e.Tick(false);
-            Assert.Equal(2, d.SetCalls.Count, "nuevo objetivo se intenta");
-            Assert.Equal(Orientation.PortraitFlipped, d.Modes[D1].Orientation, "queda en 270°");
+            Assert.Equal(2, d.SetCalls.Count, "new target is tried");
+            Assert.Equal(Orientation.PortraitFlipped, d.Modes[D1].Orientation, "ends at 270°");
         }
 
         [Test]
@@ -231,9 +231,9 @@ namespace MonitorAutoRotate.Tests
             var d = new FakeDisplays().Add(D1, Orientation.Landscape);
             var e = NewEngine(s, d, new FakeClock());
             e.Tick(false); e.Tick(false);
-            Assert.Equal(0, d.SetCalls.Count, "sin Set");
+            Assert.Equal(0, d.SetCalls.Count, "no Set");
             var st = e.StatusSnapshot();
-            Assert.True(st.ContainsKey(D1) && !st[D1].HasValue, "estado = sin lectura");
+            Assert.True(st.ContainsKey(D1) && !st[D1].HasValue, "status = no reading");
         }
 
         [Test]
@@ -245,8 +245,8 @@ namespace MonitorAutoRotate.Tests
             var log = new List<string>();
             var e = NewEngine(s, d, new FakeClock(), log);
             e.Tick(false); e.Tick(false);
-            Assert.Equal(Orientation.Portrait, d.Modes[D2].Orientation, "D2 rota igual");
-            Assert.True(log.Count > 0 && log[0].Contains("error inesperado"), "el error se registra");
+            Assert.Equal(Orientation.Portrait, d.Modes[D2].Orientation, "D2 still rotates");
+            Assert.True(log.Count > 0 && log[0].Contains("unexpected error"), "the error is logged");
         }
 
         [Test]
@@ -256,14 +256,14 @@ namespace MonitorAutoRotate.Tests
             var d = new FakeDisplays().Add(D1, Orientation.Landscape).Add(D2, Orientation.Landscape);
             var e = NewEngine(s, d, new FakeClock());
             e.Tick(false); e.Tick(false);
-            Assert.Equal(2, d.SetCalls.Count, "dos Set");
-            Assert.Equal(1, d.CommitCount, "un solo Commit");
+            Assert.Equal(2, d.SetCalls.Count, "two Set calls");
+            Assert.Equal(1, d.CommitCount, "a single Commit");
         }
 
         [Test]
         public static void Display_that_disappears_is_forgotten_and_resynced_on_return()
         {
-            // QA-3: re-acoplar el dock. Al volver, Windows puede traer una orientación vieja.
+            // QA-3: re-docking. On return, Windows may restore an old orientation.
             var s = new FakeSensors().Set(D1, 2);
             var d = new FakeDisplays().Add(D1, Orientation.Landscape);
             var c = new FakeClock();
@@ -271,12 +271,12 @@ namespace MonitorAutoRotate.Tests
             e.Tick(false); e.Tick(false);
             s.Remove(D1);
             e.Tick(false);
-            Assert.False(e.StatusSnapshot().ContainsKey(D1), "estado olvidado");
-            d.Add(D1, Orientation.Landscape);   // Windows restauró horizontal
+            Assert.False(e.StatusSnapshot().ContainsKey(D1), "status forgotten");
+            d.Add(D1, Orientation.Landscape);   // Windows restored landscape
             s.Set(D1, 2);
             c.Advance(TimeSpan.FromSeconds(10));
             e.Tick(false); e.Tick(false);
-            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "se vuelve a sincronizar");
+            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "gets resynchronized");
         }
 
         [Test]
@@ -285,19 +285,19 @@ namespace MonitorAutoRotate.Tests
             var s = new FakeSensors().Set(D1, 2);
             var d = new FakeDisplays().Add(D1, Orientation.Landscape);
             var e = NewEngine(s, d, new FakeClock());
-            Assert.Equal(1, e.Tick(true).Count, "rota en la primera pasada");
+            Assert.Equal(1, e.Tick(true).Count, "rotates on the first pass");
             d.Add(D1, Orientation.Landscape);
-            Assert.Equal(1, e.Tick(true).Count, "fuerza aunque ya se había aplicado");
+            Assert.Equal(1, e.Tick(true).Count, "forces even if already applied");
         }
 
         [Test]
         public static void Unknown_display_in_windows_is_skipped()
         {
             var s = new FakeSensors().Set(D1, 2);
-            var d = new FakeDisplays();   // Windows no conoce la pantalla
+            var d = new FakeDisplays();   // Windows does not know the display
             var e = NewEngine(s, d, new FakeClock());
             e.Tick(false); e.Tick(false);
-            Assert.Equal(0, d.SetCalls.Count, "sin Set");
+            Assert.Equal(0, d.SetCalls.Count, "no Set");
         }
 
         [Test]
@@ -315,7 +315,7 @@ namespace MonitorAutoRotate.Tests
         public static void Sanitize_removes_line_breaks_and_control_chars()
         {
             Assert.Equal("a b c", LogText.Sanitize("a\nb\tc"), "control");
-            Assert.False(LogText.Sanitize("x\r\n2026-01-01 falso").Contains("\n"), "sin saltos de línea");
+            Assert.False(LogText.Sanitize("x\r\n2026-01-01 forged").Contains("\n"), "no line breaks");
             Assert.Equal("", LogText.Sanitize(null), "null");
         }
 
@@ -327,19 +327,19 @@ namespace MonitorAutoRotate.Tests
             ev.From = new DisplayMode(Orientation.Landscape, 2560, 1440);
             ev.To = new DisplayMode(Orientation.Portrait, 1440, 2560);
             ev.Success = true;
-            Assert.Equal(@"\\.\DISPLAY24: Horizontal (0°) -> Vertical (90°) (1440x2560) resultado=OK", LogText.Format(ev), "texto");
+            Assert.Equal(@"\\.\DISPLAY24: Landscape (0°) -> Portrait (90°) (1440x2560) result=OK", LogText.Format(ev), "text");
             ev.Success = false; ev.ResultCode = -2;
-            Assert.True(LogText.Format(ev).EndsWith("resultado=ERROR -2"), "texto de error");
+            Assert.True(LogText.Format(ev).EndsWith("result=ERROR -2"), "error text");
         }
 
         [Test]
         public static void FormatStatus_handles_empty_prefix_and_missing_reading()
         {
-            Assert.Equal("Ningún sensor detectado", LogText.FormatStatus(new Dictionary<string, Orientation?>()), "vacío");
+            Assert.Equal("No sensor detected", LogText.FormatStatus(new Dictionary<string, Orientation?>()), "empty");
             var st = new Dictionary<string, Orientation?>();
             st[@"\\.\DISPLAY25"] = null;
             st[@"\\.\DISPLAY24"] = Orientation.Landscape;
-            Assert.Equal("DISPLAY24: Horizontal (0°)   |   DISPLAY25: sin lectura", LogText.FormatStatus(st), "ordenado y sin prefijo");
+            Assert.Equal("DISPLAY24: Landscape (0°)   |   DISPLAY25: no reading", LogText.FormatStatus(st), "sorted, without prefix");
         }
     }
 
@@ -350,7 +350,7 @@ namespace MonitorAutoRotate.Tests
         {
             int calls = 0, sleeps = 0;
             int v = Retry.Read(delegate { calls++; return 2; }, delegate(int x) { return x > 0; }, 3, delegate { sleeps++; });
-            Assert.Equal(2, v, "valor"); Assert.Equal(1, calls, "llamadas"); Assert.Equal(0, sleeps, "esperas");
+            Assert.Equal(2, v, "value"); Assert.Equal(1, calls, "calls"); Assert.Equal(0, sleeps, "sleeps");
         }
 
         [Test]
@@ -358,7 +358,7 @@ namespace MonitorAutoRotate.Tests
         {
             int calls = 0, sleeps = 0;
             int v = Retry.Read(delegate { calls++; return calls < 3 ? -1 : 1; }, delegate(int x) { return x > 0; }, 3, delegate { sleeps++; });
-            Assert.Equal(1, v, "valor"); Assert.Equal(3, calls, "llamadas"); Assert.Equal(2, sleeps, "esperas");
+            Assert.Equal(1, v, "value"); Assert.Equal(3, calls, "calls"); Assert.Equal(2, sleeps, "sleeps");
         }
 
         [Test]
@@ -366,7 +366,7 @@ namespace MonitorAutoRotate.Tests
         {
             int calls = 0, sleeps = 0;
             int v = Retry.Read(delegate { calls++; return -1; }, delegate(int x) { return x > 0; }, 3, delegate { sleeps++; });
-            Assert.Equal(-1, v, "valor"); Assert.Equal(3, calls, "llamadas"); Assert.Equal(2, sleeps, "esperas (no después del último)");
+            Assert.Equal(-1, v, "value"); Assert.Equal(3, calls, "calls"); Assert.Equal(2, sleeps, "sleeps (none after the last one)");
         }
     }
 
@@ -375,8 +375,8 @@ namespace MonitorAutoRotate.Tests
         [Test]
         public static void Rotates_only_above_the_limit()
         {
-            Assert.False(LogRotation.ShouldRotate(LogRotation.MaxBytes, LogRotation.MaxBytes), "en el tope");
-            Assert.True(LogRotation.ShouldRotate(LogRotation.MaxBytes + 1, LogRotation.MaxBytes), "sobre el tope");
+            Assert.False(LogRotation.ShouldRotate(LogRotation.MaxBytes, LogRotation.MaxBytes), "at the limit");
+            Assert.True(LogRotation.ShouldRotate(LogRotation.MaxBytes + 1, LogRotation.MaxBytes), "above the limit");
         }
     }
 }

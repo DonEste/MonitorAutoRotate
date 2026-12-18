@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Configuración de artefacto para el proyecto en SignPath (se pega en la web de SignPath).
-     El artefacto que sube GitHub Actions es un zip con MonitorAutoRotate.exe en la raíz.
-     product-name y product-version deben coincidir con los metadatos del exe (src/App.cs);
-     actualiza product-version en cada release. -->
+<!-- Artifact configuration for the SignPath project (paste it into the SignPath web UI).
+     The artifact uploaded by GitHub Actions is a zip with MonitorAutoRotate.exe at its root.
+     product-name and product-version must match the exe metadata (src/App.cs);
+     update product-version for every release. -->
 <artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
   <zip-file>
-    <pe-file path="MonitorAutoRotate.exe" product-name="MonitorAutoRotate" product-version="1.2.0.0">
+    <pe-file path="MonitorAutoRotate.exe" product-name="MonitorAutoRotate" product-version="1.2.1.0">
       <authenticode-sign/>
     </pe-file>
   </zip-file>

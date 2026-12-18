@@ -1,10 +1,10 @@
-// Capa de sistema: P/Invoke a user32 y dxva2, e implementaciones reales de ISensorSource e IDisplaySettings.
+// System layer: P/Invoke into user32 and dxva2, plus the real implementations of ISensorSource and IDisplaySettings.
 using System;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
 using System.Threading;
 
-// SEC-1: las DLL nativas se buscan solo en System32, nunca en la carpeta del exe (evita DLL plantadas).
+// SEC-1: native DLLs are only loaded from System32, never from the exe folder (prevents DLL planting).
 [assembly: DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
 
 namespace MonitorAutoRotate
@@ -31,7 +31,7 @@ namespace MonitorAutoRotate
             [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string szDevice;
         }
 
-        /// <summary>DEVMODEW, variante de pantalla. Debe medir 220 bytes (lo verifica una prueba).</summary>
+        /// <summary>DEVMODEW, display variant. Must be 220 bytes (checked by a unit test).</summary>
         [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
         public struct DEVMODE
         {
@@ -98,13 +98,13 @@ namespace MonitorAutoRotate
         public const int DISP_CHANGE_SUCCESSFUL = 0;
     }
 
-    /// <summary>Lee VCP 0xAA (orientación) de cada monitor por DDC/CI.</summary>
+    /// <summary>Reads VCP 0xAA (orientation) from each monitor over DDC/CI.</summary>
     internal class DdcSensorSource : ISensorSource
     {
         const byte VCP_ORIENTATION = 0xAA;
         const int READ_ATTEMPTS = 3;
         const int RETRY_DELAY_MS = 60;
-        const uint MAX_PHYSICAL_PER_HMONITOR = 8;   // SEC-11: no confiar en un conteo absurdo del driver
+        const uint MAX_PHYSICAL_PER_HMONITOR = 8;   // SEC-11: do not trust an absurd count from the driver
 
         readonly Action<string> log;
         readonly Dictionary<string, int> lastError = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
@@ -124,8 +124,8 @@ namespace MonitorAutoRotate
                 mi.cbSize = Marshal.SizeOf(typeof(NativeMethods.MONITORINFOEX));
                 if (!NativeMethods.GetMonitorInfo(hMon, ref mi)) continue;
 
-                // Con varios monitores clonados en un mismo HMONITOR se usa el primero:
-                // Windows solo permite una orientación por pantalla lógica.
+                // With several cloned monitors on one HMONITOR the first one is used:
+                // Windows only allows one orientation per logical display.
                 uint n;
                 if (!NativeMethods.GetNumberOfPhysicalMonitorsFromHMONITOR(hMon, out n) || n == 0 || n > MAX_PHYSICAL_PER_HMONITOR)
                 {
@@ -143,7 +143,7 @@ namespace MonitorAutoRotate
                 finally { NativeMethods.DestroyPhysicalMonitors(n, arr); }
                 result.Add(new SensorReading(mi.szDevice, value));
             }
-            // N-4: olvidar errores de pantallas que ya no existen.
+            // N-4: forget errors of displays that no longer exist.
             var stale = new List<string>();
             foreach (string k in lastError.Keys)
                 if (!result.Exists(delegate(SensorReading r) { return string.Equals(r.Device, k, StringComparison.OrdinalIgnoreCase); }))
@@ -160,11 +160,11 @@ namespace MonitorAutoRotate
                 {
                     uint type, cur, max;
                     if (NativeMethods.GetVCPFeatureAndVCPFeatureReply(physical, VCP_ORIENTATION, out type, out cur, out max))
-                        return cur > int.MaxValue ? -2 : (int)cur;   // -2: respuesta válida pero absurda
+                        return cur > int.MaxValue ? -2 : (int)cur;   // -2: valid but nonsensical reply
                     err = Marshal.GetLastWin32Error();
                     return -1;
                 },
-                delegate(int v) { return v != -1; },   // cualquier respuesta del monitor corta los reintentos
+                delegate(int v) { return v != -1; },   // any reply from the monitor stops the retries
                 READ_ATTEMPTS,
                 delegate { Thread.Sleep(RETRY_DELAY_MS); });
             if (value != -1)
@@ -172,18 +172,18 @@ namespace MonitorAutoRotate
                 lastError.Remove(device);
                 return value;
             }
-            // SEC-8: registrar el error, pero solo cuando cambia (sin inundar el registro).
+            // SEC-8: log the error, but only when it changes (no log flooding).
             int prev;
             if (!lastError.TryGetValue(device, out prev) || prev != err)
             {
                 lastError[device] = err;
-                log(string.Format("{0}: no se pudo leer el sensor (error 0x{1:X8})", device, err));
+                log(string.Format("{0}: could not read the sensor (error 0x{1:X8})", device, err));
             }
             return -1;
         }
     }
 
-    /// <summary>Lee y cambia la orientación con user32.</summary>
+    /// <summary>Reads and changes the orientation through user32.</summary>
     internal class Win32DisplaySettings : IDisplaySettings
     {
         public bool TryGet(string device, out DisplayMode mode)
@@ -191,7 +191,7 @@ namespace MonitorAutoRotate
             mode = new DisplayMode();
             var dm = NewDevMode();
             if (!NativeMethods.EnumDisplaySettings(device, NativeMethods.ENUM_CURRENT_SETTINGS, ref dm)) return false;
-            // SEC-5: un driver podría devolver un valor fuera de 0..3.
+            // SEC-5: a driver could return a value outside 0..3.
             if (dm.dmDisplayOrientation < 0 || dm.dmDisplayOrientation > 3) return false;
             mode = new DisplayMode((Orientation)dm.dmDisplayOrientation, dm.dmPelsWidth, dm.dmPelsHeight);
             return true;
@@ -206,7 +206,7 @@ namespace MonitorAutoRotate
             dm.dmPelsWidth = mode.Width;
             dm.dmPelsHeight = mode.Height;
             dm.dmFields = NativeMethods.DM_DISPLAYORIENTATION | NativeMethods.DM_PELSWIDTH | NativeMethods.DM_PELSHEIGHT;
-            dm.dmDriverExtra = 0;   // QA-6: el buffer no tiene datos privados del driver detrás
+            dm.dmDriverExtra = 0;   // QA-6: the buffer has no private driver data after it
             resultCode = NativeMethods.ChangeDisplaySettingsEx(device, ref dm, IntPtr.Zero,
                 NativeMethods.CDS_UPDATEREGISTRY | NativeMethods.CDS_NORESET, IntPtr.Zero);
             return resultCode == NativeMethods.DISP_CHANGE_SUCCESSFUL;

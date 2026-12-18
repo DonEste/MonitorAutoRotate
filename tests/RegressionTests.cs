@@ -1,4 +1,4 @@
-// Pruebas agregadas tras la re-revisión de calidad (v1.1.1).
+// Tests added after the quality re-review (v1.1.1).
 using System;
 using System.Collections.Generic;
 
@@ -24,14 +24,14 @@ namespace MonitorAutoRotate.Tests
             var e = NewEngine(s, d, c);
             e.Tick(false);
             var ev = e.Tick(false);
-            Assert.False(ev[0].Success, "el evento queda como fallido");
+            Assert.False(ev[0].Success, "the event is marked as failed");
             d.FailCommit = false;
             c.Advance(TimeSpan.FromSeconds(30));
             e.Tick(false);
-            Assert.Equal(Orientation.Landscape, d.Modes[D1].Orientation, "sin reintento antes de 60 s");
+            Assert.Equal(Orientation.Landscape, d.Modes[D1].Orientation, "no retry before 60 s");
             c.Advance(TimeSpan.FromSeconds(31));
             e.Tick(false);
-            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "reintenta y aplica tras el backoff");
+            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "retries and applies after the backoff");
         }
 
         [Test]
@@ -45,29 +45,29 @@ namespace MonitorAutoRotate.Tests
             var e = NewEngine(s, d, c);
             e.Tick(false);
             var ev = e.Tick(false);
-            Assert.False(ev[0].Success, "se detecta que no cambió");
-            Assert.Equal(-100, ev[0].ResultCode, "código de verificación");
+            Assert.False(ev[0].Success, "detects that it did not change");
+            Assert.Equal(-100, ev[0].ResultCode, "verification code");
             d.IgnoreChanges = false;
             c.Advance(TimeSpan.FromSeconds(61));
             e.Tick(false);
-            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "reintenta");
+            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "retries");
         }
 
         [Test]
         public static void Transient_read_failure_does_not_undo_manual_override()
         {
-            // QA-1 + QA-3 juntos: un fallo DDC aislado no debe borrar lo aplicado.
+            // QA-1 + QA-3 together: an isolated DDC failure must not erase what was applied.
             var s = new FakeSensors().Set(D1, 1);
             var d = new FakeDisplays().Add(D1, Orientation.Landscape);
             var c = new FakeClock();
             var e = NewEngine(s, d, c);
             e.Tick(false); e.Tick(false);
-            d.Add(D1, Orientation.Portrait);       // cambio manual
-            s.Set(D1, -1); e.Tick(false);           // lectura fallida
+            d.Add(D1, Orientation.Portrait);       // manual change
+            s.Set(D1, -1); e.Tick(false);           // failed read
             s.Set(D1, 1);
             for (int i = 0; i < 4; i++) { c.Advance(TimeSpan.FromSeconds(5)); e.Tick(false); }
-            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "el cambio manual sobrevive");
-            Assert.Equal(0, d.SetCalls.Count, "sin Set");
+            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "the manual change survives");
+            Assert.Equal(0, d.SetCalls.Count, "no Set");
         }
 
         [Test]
@@ -78,13 +78,13 @@ namespace MonitorAutoRotate.Tests
             var c = new FakeClock();
             var e = NewEngine(s, d, c);
             e.Tick(false); e.Tick(false);
-            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "primer giro");
+            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "first rotation");
             s.Set(D1, 1);
             c.Advance(TimeSpan.FromSeconds(1)); e.Tick(false);
             c.Advance(TimeSpan.FromSeconds(1)); e.Tick(false);
-            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "diferido por el intervalo mínimo");
+            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "deferred by the minimum interval");
             c.Advance(TimeSpan.FromSeconds(2)); e.Tick(false);
-            Assert.Equal(Orientation.Landscape, d.Modes[D1].Orientation, "aplicado después, no perdido");
+            Assert.Equal(Orientation.Landscape, d.Modes[D1].Orientation, "applied later, not lost");
         }
 
         [Test]
@@ -94,12 +94,12 @@ namespace MonitorAutoRotate.Tests
             s.Readings.Add(new SensorReading(null, 2));
             s.Readings.Add(new SensorReading("", 2));
             s.Readings.Add(new SensorReading(D1, 2));
-            s.Readings.Add(new SensorReading(D1, 1));   // duplicado: se usa la primera
+            s.Readings.Add(new SensorReading(D1, 1));   // duplicate: the first one is used
             var d = new FakeDisplays().Add(D1, Orientation.Landscape);
             var e = NewEngine(s, d, new FakeClock());
             e.Tick(false); e.Tick(false);
-            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "usa la primera lectura de D1");
-            Assert.Equal(1, e.StatusSnapshot().Count, "solo D1 en el estado");
+            Assert.Equal(Orientation.Portrait, d.Modes[D1].Orientation, "uses the first D1 reading");
+            Assert.Equal(1, e.StatusSnapshot().Count, "only D1 in the status");
         }
 
         [Test]
@@ -112,8 +112,8 @@ namespace MonitorAutoRotate.Tests
             e.Tick(false); e.Tick(false);
             d.Add(D1, Orientation.Landscape);
             for (int i = 0; i < 3; i++) { c.Advance(TimeSpan.FromSeconds(5)); e.Tick(false); }
-            Assert.Equal(0, d.SetCalls.Count, "nunca llama a Set");
-            Assert.Equal(Orientation.Landscape, d.Modes[D1].Orientation, "respeta el cambio manual");
+            Assert.Equal(0, d.SetCalls.Count, "never calls Set");
+            Assert.Equal(Orientation.Landscape, d.Modes[D1].Orientation, "respects the manual change");
         }
     }
 }

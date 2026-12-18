@@ -1,13 +1,13 @@
-// Lógica de negocio pura: no llama a Windows. Todo lo de aquí se prueba con pruebas unitarias.
+// Pure business logic: it never calls Windows. Everything here is covered by unit tests.
 using System;
 using System.Collections.Generic;
 
 namespace MonitorAutoRotate
 {
-    /// <summary>Orientación de Windows (valores DMDO_*).</summary>
+    /// <summary>Windows display orientation (DMDO_* values).</summary>
     public enum Orientation { Landscape = 0, Portrait = 1, LandscapeFlipped = 2, PortraitFlipped = 3 }
 
-    /// <summary>Estado de una pantalla según Windows.</summary>
+    /// <summary>State of a display as Windows reports it.</summary>
     public struct DisplayMode
     {
         public Orientation Orientation;
@@ -20,38 +20,38 @@ namespace MonitorAutoRotate
         }
     }
 
-    /// <summary>Una lectura del sensor de un monitor.</summary>
+    /// <summary>One reading of a monitor's sensor.</summary>
     public struct SensorReading
     {
-        public string Device;   // p. ej. \\.\DISPLAY24
-        public int Value;       // valor crudo de VCP 0xAA, o -1 si falló la lectura
+        public string Device;   // e.g. \\.\DISPLAY24
+        public int Value;       // raw VCP 0xAA value, or -1 if the read failed
 
         public SensorReading(string device, int value) { Device = device; Value = value; }
     }
 
-    /// <summary>Fuente de lecturas del sensor (en producción: DDC/CI).</summary>
+    /// <summary>Source of sensor readings (in production: DDC/CI).</summary>
     public interface ISensorSource
     {
         IList<SensorReading> ReadAll();
     }
 
-    /// <summary>Acceso a la configuración de pantallas (en producción: user32).</summary>
+    /// <summary>Access to display settings (in production: user32).</summary>
     public interface IDisplaySettings
     {
         bool TryGet(string device, out DisplayMode mode);
-        /// <summary>Deja el cambio registrado; no se ve hasta Commit (QA-5: un solo parpadeo para varias pantallas).</summary>
-        /// <returns>true si Windows aceptó el cambio.</returns>
+        /// <summary>Stages the change; it is not visible until Commit (QA-5: a single flicker for several displays).</summary>
+        /// <returns>true if Windows accepted the change.</returns>
         bool Set(string device, DisplayMode mode, out int resultCode);
-        /// <summary>Aplica de una vez todos los cambios registrados con Set.</summary>
-        /// <returns>true si Windows aplicó los cambios.</returns>
+        /// <summary>Applies all changes staged with Set at once.</summary>
+        /// <returns>true if Windows applied the changes.</returns>
         bool Commit(out int resultCode);
     }
 
     public static class OrientationMap
     {
         /// <summary>
-        /// Convierte el valor de VCP 0xAA (MCCS: 1=0°, 2=90°, 3=180°, 4=270°) a la orientación de Windows.
-        /// Cualquier otro valor (0, 0xFF "no aplica", basura del bus) es inválido.
+        /// Converts a VCP 0xAA value (MCCS: 1=0°, 2=90°, 3=180°, 4=270°) to a Windows orientation.
+        /// Any other value (0, 0xFF "not applicable", bus garbage) is invalid.
         /// </summary>
         public static bool TryFromSensor(int vcpValue, out Orientation orientation)
         {
@@ -59,8 +59,8 @@ namespace MonitorAutoRotate
         }
 
         /// <param name="invertRotation">
-        /// true para monitores que informan el giro en sentido contrario (2 = 270°, 4 = 90°).
-        /// 0° y 180° no cambian.
+        /// true for monitors that report the rotation the other way round (2 = 270°, 4 = 90°).
+        /// 0° and 180° are unchanged.
         /// </param>
         public static bool TryFromSensor(int vcpValue, bool invertRotation, out Orientation orientation)
         {
@@ -87,17 +87,17 @@ namespace MonitorAutoRotate
         {
             switch (o)
             {
-                case Orientation.Landscape: return "Horizontal (0°)";
-                case Orientation.Portrait: return "Vertical (90°)";
-                case Orientation.LandscapeFlipped: return "Horizontal volteada (180°)";
-                case Orientation.PortraitFlipped: return "Vertical volteada (270°)";
-                default: return "Desconocida";
+                case Orientation.Landscape: return "Landscape (0°)";
+                case Orientation.Portrait: return "Portrait (90°)";
+                case Orientation.LandscapeFlipped: return "Landscape flipped (180°)";
+                case Orientation.PortraitFlipped: return "Portrait flipped (270°)";
+                default: return "Unknown";
             }
         }
 
         /// <summary>
-        /// Modo al que hay que pasar para quedar en <paramref name="target"/>.
-        /// Si cambia entre horizontal y vertical, se intercambian ancho y alto.
+        /// Mode to switch to in order to end up in <paramref name="target"/>.
+        /// Width and height are swapped when changing between landscape and portrait.
         /// </summary>
         public static DisplayMode Rotate(DisplayMode current, Orientation target)
         {
@@ -112,8 +112,8 @@ namespace MonitorAutoRotate
     }
 
     /// <summary>
-    /// Exige N lecturas iguales seguidas por pantalla antes de dar un valor por bueno,
-    /// para no rotar mientras el monitor está a medio girar.
+    /// Requires N consecutive equal readings per display before a value is accepted,
+    /// so nothing rotates while the monitor is still being turned.
     /// </summary>
     public class Debouncer
     {
@@ -127,7 +127,7 @@ namespace MonitorAutoRotate
             required = requiredStableReads;
         }
 
-        /// <returns>true cuando el valor lleva al menos N lecturas iguales seguidas.</returns>
+        /// <returns>true once the value has been read at least N times in a row.</returns>
         public bool Update(string key, int value)
         {
             int prev;
@@ -141,7 +141,7 @@ namespace MonitorAutoRotate
             return count[key] >= required;
         }
 
-        /// <summary>Olvida pantallas que ya no existen (desconexión, cambio de nombre al re-acoplar).</summary>
+        /// <summary>Forgets displays that no longer exist (disconnected, or renamed after re-docking).</summary>
         public void Retain(ICollection<string> keys)
         {
             var stale = new List<string>();
@@ -153,7 +153,7 @@ namespace MonitorAutoRotate
         public int TrackedCount { get { return lastValue.Count; } }
     }
 
-    /// <summary>Resultado de una rotación, para el registro.</summary>
+    /// <summary>Outcome of a rotation, for the log.</summary>
     public struct RotationEvent
     {
         public string Device;
@@ -164,18 +164,18 @@ namespace MonitorAutoRotate
     }
 
     /// <summary>
-    /// Motor: en cada Tick lee los sensores y decide qué pantallas rotar.
+    /// Engine: on each Tick it reads the sensors and decides which displays to rotate.
     ///
-    /// Reglas:
-    ///  1. Se ignoran lecturas inválidas (fallo DDC, 0xFF) y lecturas aún no estables (debounce).
-    ///  2. Solo se actúa cuando el valor estable del sensor CAMBIA respecto al último aplicado (QA-1):
-    ///     si el usuario cambia la orientación a mano, se respeta hasta que el monitor se gire.
-    ///     Una pantalla nueva (inicio, re-acople) no tiene valor aplicado, así que se sincroniza.
-    ///  3. Si Windows rechaza el cambio, no se reintenta el mismo objetivo durante FailureBackoff (QA-2, SEC-4).
-    ///  4. Entre dos rotaciones de una misma pantalla pasan al menos MinIntervalBetweenRotations (SEC-4).
-    ///  5. Un error en una pantalla no impide procesar las demás (QA-7).
-    ///  6. Se olvida el estado de pantallas que dejan de existir (QA-3).
-    /// No es seguro para hilos: Tick se llama desde un solo hilo a la vez. StatusSnapshot sí lo es.
+    /// Rules:
+    ///  1. Invalid readings (DDC failure, 0xFF) and readings that are not stable yet (debounce) are ignored.
+    ///  2. It only acts when the stable sensor value CHANGES from the last one applied (QA-1):
+    ///     a manual orientation change by the user is respected until the monitor is rotated.
+    ///     A new display (startup, re-docking) has no applied value, so it gets synchronized.
+    ///  3. If Windows rejects a change, the same target is not retried for FailureBackoff (QA-2, SEC-4).
+    ///  4. At least MinIntervalBetweenRotations passes between two rotations of the same display (SEC-4).
+    ///  5. An error on one display does not stop the others from being processed (QA-7).
+    ///  6. State of displays that disappear is forgotten (QA-3).
+    /// Not thread-safe: Tick is called from one thread at a time. StatusSnapshot is thread-safe.
     /// </summary>
     public class RotationEngine
     {
@@ -193,7 +193,7 @@ namespace MonitorAutoRotate
         readonly Dictionary<string, KeyValuePair<Orientation, DateTime>> lastFailure =
             new Dictionary<string, KeyValuePair<Orientation, DateTime>>(StringComparer.OrdinalIgnoreCase);
 
-        /// <summary>Invierte 90°/270° (monitores con la convención contraria). Ver Settings.</summary>
+        /// <summary>Swaps 90°/270° (monitors using the opposite convention). See Settings.</summary>
         public bool InvertRotation { get; set; }
 
         readonly object statusLock = new object();
@@ -216,7 +216,7 @@ namespace MonitorAutoRotate
             debouncer = new Debouncer(requiredStableReads);
         }
 
-        /// <param name="force">true: aplica de inmediato sin debounce, sin backoff y aunque ya se haya aplicado (modo --once).</param>
+        /// <param name="force">true: apply immediately, skipping debounce and backoff, even if already applied (--once mode).</param>
         public IList<RotationEvent> Tick(bool force)
         {
             var events = new List<RotationEvent>();
@@ -231,7 +231,7 @@ namespace MonitorAutoRotate
                 Orientation wanted;
                 if (!OrientationMap.TryFromSensor(r.Value, InvertRotation, out wanted))
                 {
-                    newStatus[r.Device] = null;   // QA-8: "sin lectura", no el último valor conocido
+                    newStatus[r.Device] = null;   // QA-8: "no reading", not the last known value
                     continue;
                 }
                 newStatus[r.Device] = wanted;
@@ -243,7 +243,7 @@ namespace MonitorAutoRotate
                 }
                 catch (Exception ex)
                 {
-                    log(LogText.Sanitize(r.Device) + ": error inesperado: " + LogText.Sanitize(ex.ToString()));
+                    log(LogText.Sanitize(r.Device) + ": unexpected error: " + LogText.Sanitize(ex.ToString()));
                 }
             }
 
@@ -265,7 +265,7 @@ namespace MonitorAutoRotate
 
             Orientation applied;
             if (!force && lastApplied.TryGetValue(device, out applied) && applied == wanted)
-                return false;   // ya aplicado para este valor del sensor: respetar cambios manuales
+                return false;   // already applied for this sensor value: respect manual changes
 
             DisplayMode current;
             if (!displays.TryGet(device, out current)) return false;
@@ -298,15 +298,15 @@ namespace MonitorAutoRotate
         }
 
         /// <summary>
-        /// N-1/N-2: aplica el lote y comprueba que Windows de verdad quedó en la orientación pedida.
-        /// Si no, la rotación se marca como fallida: se olvida lastApplied (para reintentar tras el backoff).
+        /// N-1/N-2: applies the batch and checks that Windows really ended up in the requested orientation.
+        /// Otherwise the rotation is marked as failed and lastApplied is forgotten (so it is retried after the backoff).
         /// </summary>
         void CommitAndVerify(List<RotationEvent> events)
         {
             bool committed = false;
             int code = -1;
             try { committed = displays.Commit(out code); }
-            catch (Exception ex) { log("Error al aplicar cambios: " + LogText.Sanitize(ex.ToString())); }
+            catch (Exception ex) { log("Error applying changes: " + LogText.Sanitize(ex.ToString())); }
 
             DateTime now = clock();
             for (int i = 0; i < events.Count; i++)
@@ -318,7 +318,7 @@ namespace MonitorAutoRotate
                 {
                     DisplayMode actual;
                     applied = displays.TryGet(ev.Device, out actual) && actual.Orientation == ev.To.Orientation;
-                    if (!applied) code = -100;   // Windows aceptó, pero la pantalla no cambió
+                    if (!applied) code = -100;   // Windows accepted it, but the display did not change
                 }
                 if (applied) continue;
                 lastApplied.Remove(ev.Device);
@@ -345,7 +345,7 @@ namespace MonitorAutoRotate
             foreach (string k in stale) dict.Remove(k);
         }
 
-        /// <summary>Copia del último estado (null = sin lectura). Segura para leer desde otro hilo.</summary>
+        /// <summary>Copy of the latest state (null = no reading). Safe to read from another thread.</summary>
         public Dictionary<string, Orientation?> StatusSnapshot()
         {
             lock (statusLock) return new Dictionary<string, Orientation?>(status, StringComparer.OrdinalIgnoreCase);
@@ -354,7 +354,7 @@ namespace MonitorAutoRotate
 
     public static class LogText
     {
-        /// <summary>Quita saltos de línea y caracteres de control para que nada pueda falsificar líneas del registro.</summary>
+        /// <summary>Replaces line breaks and control characters so nothing can forge log lines.</summary>
         public static string Sanitize(string s)
         {
             if (s == null) return "";
@@ -366,7 +366,7 @@ namespace MonitorAutoRotate
 
         public static string Format(RotationEvent e)
         {
-            return string.Format("{0}: {1} -> {2} ({3}x{4}) resultado={5}",
+            return string.Format("{0}: {1} -> {2} ({3}x{4}) result={5}",
                 Sanitize(e.Device),
                 OrientationMap.Describe(e.From.Orientation),
                 OrientationMap.Describe(e.To.Orientation),
@@ -374,10 +374,10 @@ namespace MonitorAutoRotate
                 e.Success ? "OK" : "ERROR " + e.ResultCode);
         }
 
-        /// <summary>Texto del menú de estado.</summary>
+        /// <summary>Text for the status menu item.</summary>
         public static string FormatStatus(IDictionary<string, Orientation?> status)
         {
-            if (status == null || status.Count == 0) return "Ningún sensor detectado";
+            if (status == null || status.Count == 0) return "No sensor detected";
             var keys = new List<string>(status.Keys);
             keys.Sort(StringComparer.OrdinalIgnoreCase);
             var parts = new List<string>();
@@ -385,16 +385,16 @@ namespace MonitorAutoRotate
             {
                 string name = k.StartsWith(@"\\.\", StringComparison.Ordinal) ? k.Substring(4) : k;
                 Orientation? o = status[k];
-                parts.Add(Sanitize(name) + ": " + (o.HasValue ? OrientationMap.Describe(o.Value) : "sin lectura"));
+                parts.Add(Sanitize(name) + ": " + (o.HasValue ? OrientationMap.Describe(o.Value) : "no reading"));
             }
             return string.Join("   |   ", parts.ToArray());
         }
     }
 
-    /// <summary>Reintenta una lectura hasta obtener un valor válido. Se prueba sin hardware.</summary>
+    /// <summary>Retries a read until it gets a valid value. Testable without hardware.</summary>
     public static class Retry
     {
-        /// <returns>El primer valor válido, o -1 si se agotaron los intentos.</returns>
+        /// <returns>The first valid value, or -1 if all attempts failed.</returns>
         public static int Read(Func<int> read, Func<int, bool> isValid, int attempts, Action sleep)
         {
             for (int i = 0; i < attempts; i++)
@@ -407,7 +407,7 @@ namespace MonitorAutoRotate
         }
     }
 
-    /// <summary>Rotación del archivo de registro: al superar el tope se renombra a .1 (se conserva el historial anterior).</summary>
+    /// <summary>Log file rotation: above the limit the file is renamed to .1 (the previous history is kept).</summary>
     public static class LogRotation
     {
         public const long MaxBytes = 512 * 1024;
@@ -417,10 +417,11 @@ namespace MonitorAutoRotate
             return currentLength > maxBytes;
         }
     }
+
     /// <summary>
-    /// Configuración opcional, leída de MonitorAutoRotate.ini junto al ejecutable.
-    /// Formato: una clave=valor por línea; las líneas que empiezan con # o ; son comentarios.
-    /// Una clave desconocida o un valor inválido se informan y se usa el valor por defecto.
+    /// Optional settings, read from MonitorAutoRotate.ini next to the executable.
+    /// Format: one key=value per line; lines starting with # or ; are comments.
+    /// An unknown key or an invalid value is reported and the default is used.
     /// </summary>
     public class Settings
     {
@@ -442,7 +443,7 @@ namespace MonitorAutoRotate
                 string line = lines[i].Trim();
                 if (line.Length == 0 || line.StartsWith("#") || line.StartsWith(";") || line.StartsWith("[")) continue;
                 int eq = line.IndexOf('=');
-                if (eq <= 0) { warn(string.Format("Configuración, línea {0}: se esperaba clave=valor", i + 1)); continue; }
+                if (eq <= 0) { warn(string.Format("Settings, line {0}: expected key=value", i + 1)); continue; }
                 string key = line.Substring(0, eq).Trim();
                 string value = line.Substring(eq + 1).Trim();
 
@@ -450,7 +451,7 @@ namespace MonitorAutoRotate
                 {
                     bool b;
                     if (TryParseBool(value, out b)) s.InvertRotation = b;
-                    else warn(string.Format("Configuración, línea {0}: InvertRotation debe ser true o false", i + 1));
+                    else warn(string.Format("Settings, line {0}: InvertRotation must be true or false", i + 1));
                 }
                 else if (key.Equals("PollIntervalMs", StringComparison.OrdinalIgnoreCase))
                 {
@@ -459,11 +460,11 @@ namespace MonitorAutoRotate
                         && n >= MinPollIntervalMs && n <= MaxPollIntervalMs)
                         s.PollIntervalMs = n;
                     else
-                        warn(string.Format("Configuración, línea {0}: PollIntervalMs debe estar entre {1} y {2}", i + 1, MinPollIntervalMs, MaxPollIntervalMs));
+                        warn(string.Format("Settings, line {0}: PollIntervalMs must be between {1} and {2}", i + 1, MinPollIntervalMs, MaxPollIntervalMs));
                 }
                 else
                 {
-                    warn(string.Format("Configuración, línea {0}: clave desconocida '{1}'", i + 1, LogText.Sanitize(key)));
+                    warn(string.Format("Settings, line {0}: unknown key '{1}'", i + 1, LogText.Sanitize(key)));
                 }
             }
             return s;
@@ -473,8 +474,8 @@ namespace MonitorAutoRotate
         {
             switch (v.ToLowerInvariant())
             {
-                case "true": case "1": case "yes": case "si": case "sí": b = true; return true;
-                case "false": case "0": case "no": b = false; return true;
+                case "true": case "1": case "yes": case "on": b = true; return true;
+                case "false": case "0": case "no": case "off": b = false; return true;
                 default: b = false; return false;
             }
         }
