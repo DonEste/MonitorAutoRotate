@@ -9,6 +9,7 @@ Probado con 2 × Samsung S24H850QFN y un dock Targus USB-C DV4K en Windows 11.
 |---|---|
 | Compilar y probar | `powershell -ExecutionPolicy Bypass -File build.ps1` |
 | Instalar (arranca solo al iniciar sesión) | `powershell -ExecutionPolicy Bypass -File instalar.ps1` |
+| Reintentar si Smart App Control bloqueó el exe |  `powershell -ExecutionPolicy Bypass -File reintentar.ps1` |
 | Desinstalar | `powershell -ExecutionPolicy Bypass -File desinstalar.ps1` |
 | Solo leer los sensores (diagnóstico) | `bin\MonitorAutoRotate.exe --read` |
 | Sincronizar una vez y salir | `bin\MonitorAutoRotate.exe --once` |
