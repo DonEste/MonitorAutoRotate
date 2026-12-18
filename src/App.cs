@@ -10,6 +10,8 @@ using Microsoft.Win32;
 
 [assembly: AssemblyTitle("Monitor Auto Rotate")]
 [assembly: AssemblyDescription("Rota las pantallas según el sensor de orientación del monitor (DDC/CI VCP 0xAA)")]
+[assembly: AssemblyProduct("MonitorAutoRotate")]
+[assembly: AssemblyCopyright("Copyright (c) 2026 DonEste. MIT License.")]
 [assembly: AssemblyVersion("1.1.1.0")]
 [assembly: AssemblyFileVersion("1.1.1.0")]
 

@@ -1,0 +1,74 @@
+name: build
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest          # SignPath (OSS) exige runners alojados por GitHub
+    permissions:
+      contents: write                # crear el release en los tags
+      actions: read                  # SignPath descarga el artefacto sin firmar
+    env:
+      IS_RELEASE: ${{ startsWith(github.ref, 'refs/tags/v') }}
+      SIGNING_ENABLED: ${{ startsWith(github.ref, 'refs/tags/v') && vars.SIGNPATH_ORGANIZATION_ID != '' }}
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Compilar y correr pruebas
+        shell: powershell
+        run: .\build.ps1
+
+      - name: Subir exe sin firmar
+        id: upload-unsigned
+        uses: actions/upload-artifact@v7
+        with:
+          name: MonitorAutoRotate-unsigned
+          path: bin/MonitorAutoRotate.exe
+          if-no-files-found: error
+
+      - name: Firmar con SignPath
+        if: env.SIGNING_ENABLED == 'true'
+        uses: signpath/github-action-submit-signing-request@v3
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG || 'MonitorAutoRotate' }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG || 'release-signing' }}
+          github-artifact-id: ${{ steps.upload-unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 3600   # la aprobación es manual
+          output-artifact-directory: signed
+
+      - name: Usar el exe firmado
+        if: env.SIGNING_ENABLED == 'true'
+        shell: powershell
+        run: |
+          Copy-Item -LiteralPath signed\MonitorAutoRotate.exe -Destination bin\MonitorAutoRotate.exe -Force
+          $sig = Get-AuthenticodeSignature -LiteralPath bin\MonitorAutoRotate.exe
+          if ($sig.Status -ne 'Valid') { throw "Firma inválida: $($sig.Status)" }
+          "Firmado por: $($sig.SignerCertificate.Subject)"
+
+      - name: Empaquetar
+        if: env.IS_RELEASE == 'true'
+        shell: powershell
+        run: .\package.ps1 -Version $env:GITHUB_REF_NAME.TrimStart('v')
+
+      - name: Publicar release
+        if: env.IS_RELEASE == 'true'
+        shell: powershell
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $v = $env:GITHUB_REF_NAME.TrimStart('v')
+          $signed = $env:SIGNING_ENABLED -eq 'true'
+          $state = if ($signed) { 'Firmado con SignPath.' } else { 'Sin firmar (Smart App Control puede bloquearlo).' }
+          $notes = "$state Ver CHANGELOG.md.`n`n[Code signing policy](https://github.com/$env:GITHUB_REPOSITORY/blob/main/CODE_SIGNING_POLICY.md)"
+          gh release create $env:GITHUB_REF_NAME "dist\MonitorAutoRotate-$v.zip" --title "MonitorAutoRotate $v" --notes $notes
