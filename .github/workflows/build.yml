@@ -70,5 +70,6 @@ jobs:
           $v = $env:GITHUB_REF_NAME.TrimStart('v')
           $signed = $env:SIGNING_ENABLED -eq 'true'
           $state = if ($signed) { 'Firmado con SignPath.' } else { 'Sin firmar (Smart App Control puede bloquearlo).' }
-          $notes = "$state Ver CHANGELOG.md.`n`n[Code signing policy](https://github.com/$env:GITHUB_REPOSITORY/blob/main/CODE_SIGNING_POLICY.md)"
+          $signing = if ($signed) { 'Free code signing provided by SignPath.io, certificate by SignPath Foundation.' } else { 'Code signing: this project uses SignPath Foundation for free code signing (application pending; this build is unsigned).' }
+          $notes = "$state Ver CHANGELOG.md.`n`n$signing [Code signing policy](https://github.com/$env:GITHUB_REPOSITORY/blob/main/CODE_SIGNING_POLICY.md)"
           gh release create $env:GITHUB_REF_NAME "dist\MonitorAutoRotate-$v.zip" --title "MonitorAutoRotate $v" --notes $notes

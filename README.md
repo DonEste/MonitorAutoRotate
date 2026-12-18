@@ -9,6 +9,7 @@ Tested with 2 × Samsung S24H850QFN on a Targus USB-C DV4K dock (DisplayLink), W
 - Tray app, runs as a normal user (no admin), no network access, never writes to the monitor.
 - Debounced (no rotation while you are still turning the monitor). A manual orientation change in Windows is respected until the monitor is rotated again.
 - Build: `powershell -ExecutionPolicy Bypass -File build.ps1` (only needs the .NET Framework 4.x that ships with Windows). Install: `instalar.ps1`. Uninstall: `desinstalar.ps1`.
+- Download: [Releases](https://github.com/DonEste/MonitorAutoRotate/releases). Code signing by SignPath Foundation (application pending; current releases are unsigned).
 - [Code signing policy](CODE_SIGNING_POLICY.md) · License: [MIT](LICENSE)
 
 ### Compatibility
