@@ -18,6 +18,7 @@ El monitor expone la lectura del sensor por **DDC/CI**, código VCP **0xAA** (MC
 | RF-7 | Arrancar solo al iniciar sesión. |
 | RF-8 | Permitir pausar, ver el estado y salir desde la bandeja del sistema. |
 | RF-9 | Registrar cada rotación y cada error en un archivo de registro. |
+| RF-10 | Funcionar con cualquier monitor que informe VCP 0xAA, también con la convención de giro invertida (configurable). |
 
 ## Requisitos no funcionales
 | ID | Requisito |
@@ -30,5 +31,5 @@ El monitor expone la lectura del sensor por **DDC/CI**, código VCP **0xAA** (MC
 | RNF-6 | Lógica de decisión cubierta por pruebas unitarias. |
 
 ## Fuera de alcance
-- Monitores cuyo firmware no informa VCP 0xAA.
+- Monitores sin sensor de giro, o cuyo firmware no informa VCP 0xAA.
 - Reacomodar la posición relativa de las pantallas después de rotar (lo hace Windows).

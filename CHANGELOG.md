@@ -1,5 +1,14 @@
 # Cambios
 
+## 1.2.0 — 2026-12-18
+Más agnóstico respecto del monitor.
+- Configuración opcional `bin\MonitorAutoRotate.ini` (ejemplo: `MonitorAutoRotate.ini.example`):
+  - `InvertRotation`, para monitores que informan el giro en sentido contrario (2 = 270°);
+  - `PollIntervalMs` (500 a 60000). Resuelve QA-13.
+- `--read` registra el valor crudo de VCP 0xAA, para comprobar si un monitor es compatible.
+- README: sección de compatibilidad (requisitos, monitores conocidos y cómo probar uno).
+- 7 pruebas nuevas (50 en total).
+
 ## 1.1.1 — 2026-12-18
 Correcciones de la re-revisión (ver `docs/04-revision.md`).
 - `Commit` devuelve su resultado. Si falla, o si Windows acepta el cambio pero la pantalla no cambia, la rotación se marca como fallida y se reintenta tras el backoff (N-1, N-2, NEW-1).

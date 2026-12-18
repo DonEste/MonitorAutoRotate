@@ -12,8 +12,8 @@ using Microsoft.Win32;
 [assembly: AssemblyDescription("Rota las pantallas según el sensor de orientación del monitor (DDC/CI VCP 0xAA)")]
 [assembly: AssemblyProduct("MonitorAutoRotate")]
 [assembly: AssemblyCopyright("Copyright (c) 2026 DonEste. MIT License.")]
-[assembly: AssemblyVersion("1.1.1.0")]
-[assembly: AssemblyFileVersion("1.1.1.0")]
+[assembly: AssemblyVersion("1.2.0.0")]
+[assembly: AssemblyFileVersion("1.2.0.0")]
 
 namespace MonitorAutoRotate
 {
@@ -49,8 +49,6 @@ namespace MonitorAutoRotate
 
     internal class TrayApp : ApplicationContext
     {
-        const int POLL_INTERVAL_MS = 1500;
-
         readonly RotationEngine engine;
         readonly FileLogger logger;
         readonly NotifyIcon icon;
@@ -62,7 +60,7 @@ namespace MonitorAutoRotate
         volatile bool sessionLocked;
         int busy;
 
-        public TrayApp(RotationEngine engine, FileLogger logger)
+        public TrayApp(RotationEngine engine, FileLogger logger, int pollIntervalMs)
         {
             this.engine = engine;
             this.logger = logger;
@@ -93,7 +91,7 @@ namespace MonitorAutoRotate
             SystemEvents.SessionSwitch += OnSessionSwitch;
 
             logger.Write("Iniciado (v" + Assembly.GetExecutingAssembly().GetName().Version + ").");
-            timer = new System.Threading.Timer(OnTick, null, 0, POLL_INTERVAL_MS);
+            timer = new System.Threading.Timer(OnTick, null, 0, pollIntervalMs);
         }
 
         static Icon LoadIcon()
@@ -190,6 +188,17 @@ namespace MonitorAutoRotate
         /// --read : lee los sensores y los escribe en el registro, sin cambiar nada.
         /// --once : hace una sincronización inmediata (sí rota) y sale.
         /// </summary>
+        static Settings LoadSettings(FileLogger logger)
+        {
+            string path = System.IO.Path.Combine(System.IO.Path.GetDirectoryName(Application.ExecutablePath), "MonitorAutoRotate.ini");
+            string text = null;
+            try { if (File.Exists(path)) text = File.ReadAllText(path); }
+            catch (Exception ex) { logger.Write("No se pudo leer la configuración: " + ex.Message); }
+            Settings s = Settings.Parse(text, logger.Write);
+            if (text != null) logger.Write("Configuración: " + s);
+            return s;
+        }
+
         [STAThread]
         static int Main(string[] args)
         {
@@ -199,6 +208,8 @@ namespace MonitorAutoRotate
             var displays = new Win32DisplaySettings();
             var engine = new RotationEngine(sensors, displays, STABLE_READS,
                                             delegate { return DateTime.UtcNow; }, logger.Write);
+            Settings settings = LoadSettings(logger);
+            engine.InvertRotation = settings.InvertRotation;
 
             string mode = args.Length > 0 ? args[0] : "";
             try
@@ -208,8 +219,11 @@ namespace MonitorAutoRotate
                     foreach (SensorReading r in sensors.ReadAll())
                     {
                         Orientation o;
-                        logger.Write("Sensor " + r.Device + ": " +
-                            (OrientationMap.TryFromSensor(r.Value, out o) ? OrientationMap.Describe(o) : "sin lectura (" + r.Value + ")"));
+                        // Se muestra el valor crudo: sirve para comprobar si un monitor es compatible.
+                        logger.Write("Sensor " + r.Device + ": valor VCP 0xAA = " + r.Value + " -> " +
+                            (OrientationMap.TryFromSensor(r.Value, settings.InvertRotation, out o)
+                                ? OrientationMap.Describe(o)
+                                : "sin lectura (el monitor no informa su orientación o DDC/CI está desactivado)"));
                     }
                     return 0;
                 }
@@ -242,7 +256,7 @@ namespace MonitorAutoRotate
                 Application.EnableVisualStyles();
                 Application.SetUnhandledExceptionMode(UnhandledExceptionMode.CatchException);
                 Application.ThreadException += delegate(object s, ThreadExceptionEventArgs e) { logger.Write("Error en la interfaz: " + e.Exception); };  // QA-19
-                using (var app = new TrayApp(engine, logger)) Application.Run(app);
+                using (var app = new TrayApp(engine, logger, settings.PollIntervalMs)) Application.Run(app);
             }
             return 0;
         }

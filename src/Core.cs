@@ -55,9 +55,23 @@ namespace MonitorAutoRotate
         /// </summary>
         public static bool TryFromSensor(int vcpValue, out Orientation orientation)
         {
+            return TryFromSensor(vcpValue, false, out orientation);
+        }
+
+        /// <param name="invertRotation">
+        /// true para monitores que informan el giro en sentido contrario (2 = 270°, 4 = 90°).
+        /// 0° y 180° no cambian.
+        /// </param>
+        public static bool TryFromSensor(int vcpValue, bool invertRotation, out Orientation orientation)
+        {
             if (vcpValue >= 1 && vcpValue <= 4)
             {
                 orientation = (Orientation)(vcpValue - 1);
+                if (invertRotation)
+                {
+                    if (orientation == Orientation.Portrait) orientation = Orientation.PortraitFlipped;
+                    else if (orientation == Orientation.PortraitFlipped) orientation = Orientation.Portrait;
+                }
                 return true;
             }
             orientation = Orientation.Landscape;
@@ -179,6 +193,9 @@ namespace MonitorAutoRotate
         readonly Dictionary<string, KeyValuePair<Orientation, DateTime>> lastFailure =
             new Dictionary<string, KeyValuePair<Orientation, DateTime>>(StringComparer.OrdinalIgnoreCase);
 
+        /// <summary>Invierte 90°/270° (monitores con la convención contraria). Ver Settings.</summary>
+        public bool InvertRotation { get; set; }
+
         readonly object statusLock = new object();
         Dictionary<string, Orientation?> status = new Dictionary<string, Orientation?>(StringComparer.OrdinalIgnoreCase);
 
@@ -212,7 +229,7 @@ namespace MonitorAutoRotate
                 seen.Add(r.Device);
 
                 Orientation wanted;
-                if (!OrientationMap.TryFromSensor(r.Value, out wanted))
+                if (!OrientationMap.TryFromSensor(r.Value, InvertRotation, out wanted))
                 {
                     newStatus[r.Device] = null;   // QA-8: "sin lectura", no el último valor conocido
                     continue;
@@ -398,6 +415,73 @@ namespace MonitorAutoRotate
         public static bool ShouldRotate(long currentLength, long maxBytes)
         {
             return currentLength > maxBytes;
+        }
+    }
+    /// <summary>
+    /// Configuración opcional, leída de MonitorAutoRotate.ini junto al ejecutable.
+    /// Formato: una clave=valor por línea; las líneas que empiezan con # o ; son comentarios.
+    /// Una clave desconocida o un valor inválido se informan y se usa el valor por defecto.
+    /// </summary>
+    public class Settings
+    {
+        public const int DefaultPollIntervalMs = 1500;
+        public const int MinPollIntervalMs = 500;
+        public const int MaxPollIntervalMs = 60000;
+
+        public bool InvertRotation;
+        public int PollIntervalMs = DefaultPollIntervalMs;
+
+        public static Settings Parse(string text, Action<string> warn)
+        {
+            var s = new Settings();
+            if (text == null) return s;
+            if (warn == null) warn = delegate(string m) { };
+            string[] lines = text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.None);
+            for (int i = 0; i < lines.Length; i++)
+            {
+                string line = lines[i].Trim();
+                if (line.Length == 0 || line.StartsWith("#") || line.StartsWith(";") || line.StartsWith("[")) continue;
+                int eq = line.IndexOf('=');
+                if (eq <= 0) { warn(string.Format("Configuración, línea {0}: se esperaba clave=valor", i + 1)); continue; }
+                string key = line.Substring(0, eq).Trim();
+                string value = line.Substring(eq + 1).Trim();
+
+                if (key.Equals("InvertRotation", StringComparison.OrdinalIgnoreCase))
+                {
+                    bool b;
+                    if (TryParseBool(value, out b)) s.InvertRotation = b;
+                    else warn(string.Format("Configuración, línea {0}: InvertRotation debe ser true o false", i + 1));
+                }
+                else if (key.Equals("PollIntervalMs", StringComparison.OrdinalIgnoreCase))
+                {
+                    int n;
+                    if (int.TryParse(value, System.Globalization.NumberStyles.Integer, System.Globalization.CultureInfo.InvariantCulture, out n)
+                        && n >= MinPollIntervalMs && n <= MaxPollIntervalMs)
+                        s.PollIntervalMs = n;
+                    else
+                        warn(string.Format("Configuración, línea {0}: PollIntervalMs debe estar entre {1} y {2}", i + 1, MinPollIntervalMs, MaxPollIntervalMs));
+                }
+                else
+                {
+                    warn(string.Format("Configuración, línea {0}: clave desconocida '{1}'", i + 1, LogText.Sanitize(key)));
+                }
+            }
+            return s;
+        }
+
+        static bool TryParseBool(string v, out bool b)
+        {
+            switch (v.ToLowerInvariant())
+            {
+                case "true": case "1": case "yes": case "si": case "sí": b = true; return true;
+                case "false": case "0": case "no": b = false; return true;
+                default: b = false; return false;
+            }
+        }
+
+        public override string ToString()
+        {
+            return string.Format("InvertRotation={0}, PollIntervalMs={1}", InvertRotation, PollIntervalMs);
         }
     }
 }

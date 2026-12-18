@@ -6,7 +6,7 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 ```
 `build.ps1` compila y corre `bin\Tests.exe`. **Si una prueba falla, no se genera el ejecutable.** Las advertencias del compilador se tratan como errores (`/warnaserror+`).
 
-## Pruebas unitarias (43, todas pasan en v1.1.1)
+## Pruebas unitarias (50, todas pasan en v1.2.0)
 | Grupo | Pruebas | Qué cubre |
 |---|---|---|
 | OrientationMapTests | 7 | Mapeo VCP 1..4, valores inválidos (−2, −1, 0, 5, 0xFF, máx.), vertical/horizontal, intercambio de ancho y alto en los 4 casos, textos |
@@ -16,11 +16,14 @@ powershell -ExecutionPolicy Bypass -File build.ps1
 | RetryTests | 3 | Éxito al primer intento, éxito tras fallos, agotamiento (sin espera después del último intento) |
 | LogRotationTests | 1 | Rotación solo sobre el tope |
 | RegressionTests | 6 | (v1.1.1) Fallo del commit, cambio aceptado pero no aplicado, fallo DDC transitorio que no borra un cambio manual, ida y vuelta rápida diferida (no perdida), dispositivos nulos/vacíos/duplicados, arranque ya correcto + cambio manual |
+| SettingsTests | 7 | (v1.2.0) Configuración: valores por defecto, comentarios, claves sin distinguir mayúsculas, booleanos en español, valores inválidos con aviso por línea, límites del intervalo, mapeo invertido y su uso en el motor |
 | NativeLayoutTests | 5 | Tamaño y offsets de `DEVMODEW` (220 B), `MONITORINFOEXW` (104 B), `PHYSICAL_MONITOR`, `dmSize` |
 
 **Verificación de que las pruebas detectan errores (mutación):** se desactivó a propósito la regla de respeto del cambio manual y la prueba `Respects_manual_orientation_until_the_sensor_changes` falló (36/37). Luego se restauró.
 
 ## Pruebas de integración (hardware real, 18-12-2026, v1.1.0)
+Las pruebas de v1.1.1 y v1.2.0 en GitHub Actions (compilación y pruebas unitarias en un servidor limpio) pasan.
+
 Equipo: 2 × Samsung S24H850QFN por Targus USB-C DV4K (DisplayLink), Windows 11.
 
 | # | Prueba | Resultado |

@@ -20,6 +20,7 @@ $stage = Join-Path $dist $name
 if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
 New-Item -ItemType Directory -Force -Path (Join-Path $stage 'bin') | Out-Null
 Copy-Item -LiteralPath $exe, "$exe.sha256" -Destination (Join-Path $stage 'bin')
+Copy-Item -LiteralPath (Join-Path $root 'MonitorAutoRotate.ini.example') -Destination $stage
 foreach ($f in 'instalar.ps1', 'desinstalar.ps1', 'reintentar.ps1', 'README.md', 'LICENSE', 'CODE_SIGNING_POLICY.md', 'CHANGELOG.md') {
     Copy-Item -LiteralPath (Join-Path $root $f) -Destination $stage
 }

@@ -1,0 +1,12 @@
+# Configuración de Monitor Auto Rotate (opcional).
+# Para usarla: copia este archivo como bin\MonitorAutoRotate.ini y reinicia el programa.
+# Configuration for Monitor Auto Rotate (optional). Copy to bin\MonitorAutoRotate.ini and restart.
+
+# Si al girar el monitor la imagen queda de cabeza (rotada al revés), cambia a true.
+# Algunos fabricantes informan el giro en sentido contrario (2 = 270° en vez de 90°).
+# If the picture ends up upside down after rotating the monitor, set this to true.
+InvertRotation=false
+
+# Cada cuánto se consulta el sensor, en milisegundos (500 a 60000).
+# How often the sensor is polled, in milliseconds (500-60000).
+PollIntervalMs=1500
